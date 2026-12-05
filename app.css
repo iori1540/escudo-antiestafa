@@ -136,3 +136,11 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .escaneo-texto strong { font-size: 1.05rem; }
 .escaneo-texto span { color: var(--suave); font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { .rayo { animation: none; top: 40px; } }
+
+/* el escáner está siempre visible: en reposo lento y suave, al revisar rápido y fuerte */
+.escaneo { margin: 18px 0 0; border-color: var(--borde); }
+.escaneo .pagina-sim { border-color: var(--borde); }
+.escaneo .rayo { animation-duration: 3.6s; opacity: .55; }
+.escaneo.activo { border-color: var(--acento); }
+.escaneo.activo .pagina-sim { border-color: var(--acento); }
+.escaneo.activo .rayo { animation-duration: 1.2s; opacity: 1; }
