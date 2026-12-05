@@ -10,6 +10,7 @@ import logging
 import httpx
 from telegram import Update
 from telegram.constants import ParseMode
+from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from .analyzer import analizar_mensaje, analizar_nombre_archivo, cargar_lista, ocultar_enlace
@@ -137,7 +138,12 @@ async def _reportar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         f"Texto:\n{seguro}\n\n"
         "Para bloquear un dominio: /agregar dominio.com"
     )
-    await context.bot.send_message(chat_id=cfg.admin_chat_id, text=aviso, disable_web_page_preview=True)
+    try:
+        await context.bot.send_message(chat_id=cfg.admin_chat_id, text=aviso, disable_web_page_preview=True)
+    except TelegramError:
+        log.exception("No se pudo enviar el reporte al administrador")
+        await msg.reply_text("⚠️ No pude enviar tu reporte ahora. Inténtalo más tarde.")
+        return
     await msg.reply_text("✅ Gracias. Tu reporte fue enviado. Mientras tanto, no abras ese enlace.")
 
 
