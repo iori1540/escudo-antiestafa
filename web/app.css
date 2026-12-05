@@ -141,3 +141,6 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 /* solo anima al revisar */
 .escaneo .rayo { animation: none; opacity: 0; top: 40px; }
 .escaneo.activo .rayo { animation: barrido 1.2s ease-in-out infinite; opacity: 1; }
+
+.secundario { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); }
+.secundario:hover { background: var(--panel-2); filter: none; }

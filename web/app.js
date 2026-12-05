@@ -184,3 +184,12 @@
   });
   pintar();
 })();
+
+(function () {
+  const b = document.getElementById("limpiar"), caja = document.getElementById("texto");
+  b.addEventListener("click", () => {
+    if (document.getElementById("revisar").disabled) return;
+    caja.value = ""; caja.dispatchEvent(new Event("input"));
+    caja.focus();
+  });
+})();
