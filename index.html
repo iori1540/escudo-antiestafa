@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eef3fb">
+  <title>Escudo Antiestafa · Panel</title>
+  <link rel="icon" href="/icono.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/app.css">
+  <script src="/tema.js"></script>
+</head>
+<body>
+  <header class="barra">
+    <div class="marca">
+      <img src="/icono.svg" alt="" width="32" height="32">
+      <div>
+        <h1>Escudo Antiestafa</h1>
+        <p>Revisa un mensaje o enlace antes de hacer clic</p>
+      </div>
+    </div>
+    <div class="derecha">
+      <button id="tema" class="tema" type="button" aria-label="Cambiar entre tema claro y oscuro">🌙 Oscuro</button>
+      <div class="vivo" id="vivo" role="status" aria-live="polite">
+        <span class="punto"></span><span id="vivo-texto">Conectando…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="contenedor">
+    <section class="tarjeta revisar" aria-labelledby="t-revisar">
+      <h2 id="t-revisar">Revisar un mensaje o enlace</h2>
+      <p class="ayuda">Pega el texto que te llegó (WhatsApp, SMS, correo). Si trae un enlace, <strong>entro yo a la página por ti</strong> desde el servidor, así tú no la abres.</p>
+      <label for="texto" class="oculto">Mensaje o enlace</label>
+      <textarea id="texto" rows="4" maxlength="2000" placeholder="Ej: Tu cuenta será bloqueada, ingresa a bcp-creditos.xyz/login y envía tu código"></textarea>
+      <div class="acciones">
+        <button id="revisar" type="button">Revisar</button>
+        <span id="contador" class="chico">0 / 2000</span>
+      </div>
+
+      <div id="escaneo" class="escaneo" hidden role="status" aria-live="polite">
+        <div class="pagina-sim" aria-hidden="true">
+          <div class="barra-sim"><i></i><i></i><i></i><b></b></div>
+          <div class="lineas-sim"><span></span><span></span><span></span><span></span><span></span></div>
+          <div class="rayo"></div>
+        </div>
+        <div class="escaneo-texto">
+          <strong>Analizando la página…</strong>
+          <span id="escaneo-paso">Entrando desde el servidor, tú no la abres</span>
+        </div>
+      </div>
+
+      <div id="resultado" class="resultado" hidden aria-live="polite">
+        <div class="cabecera-res">
+          <span id="res-nivel" class="insignia"></span>
+          <div class="medidor" aria-hidden="true"><div id="res-barra"></div></div>
+          <span id="res-puntaje" class="chico"></span>
+        </div>
+        <p id="res-pagina" class="chico" hidden>🕵️ Entré a la página por ti desde el servidor (tú no la abriste).</p>
+        <h3>Motivos</h3>
+        <ul id="res-motivos"></ul>
+        <div id="res-enlaces-caja" hidden>
+          <h3>Enlaces analizados <span class="chico">(los muestro «apagados» para que no los toques)</span></h3>
+          <ul id="res-enlaces" class="codigo"></ul>
+        </div>
+        <div id="res-destino-caja" hidden>
+          <h3>Destino final</h3>
+          <ul id="res-destino" class="codigo"></ul>
+        </div>
+        <p id="res-consejo" class="consejo" hidden></p>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </section>
+
+    <section class="fila-tarjetas" aria-label="Contadores en vivo">
+      <div class="tarjeta dato"><span class="chico">Revisiones</span><strong id="c-total">0</strong></div>
+      <div class="tarjeta dato peligro"><span class="chico">Peligrosos</span><strong id="c-pel">0</strong></div>
+      <div class="tarjeta dato aviso"><span class="chico">Sospechosos</span><strong id="c-sos">0</strong></div>
+      <div class="tarjeta dato calma"><span class="chico">Sin señales</span><strong id="c-sin">0</strong></div>
+      <div class="tarjeta dato"><span class="chico">Páginas visitadas</span><strong id="c-pag">0</strong></div>
+    </section>
+
+    <section class="dos-col">
+      <div class="tarjeta">
+        <h2>Últimas 12 horas</h2>
+        <div id="grafico" class="grafico" role="img" aria-label="Revisiones por hora"></div>
+        <p class="chico leyenda"><span class="cuadro c-todo"></span> Revisiones <span class="cuadro c-pel"></span> Peligrosas</p>
+      </div>
+      <div class="tarjeta">
+        <h2>Señales más frecuentes</h2>
+        <ol id="senales" class="senales"></ol>
+        <p id="senales-vacio" class="chico">Aún no hay datos.</p>
+      </div>
+    </section>
+
+    <section class="tarjeta">
+      <h2>En vivo</h2>
+      <p class="chico">Cada revisión aparece aquí al instante, sin el texto ni los enlaces de nadie.</p>
+      <ul id="feed" class="feed"></ul>
+      <p id="feed-vacio" class="chico">Esperando la primera revisión…</p>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <p>Es una ayuda, no una garantía: un resultado «sin señales» no significa que sea seguro. Si dudas, no hagas clic y llama a tu banco por su número oficial.</p>
+    <p>Las estadísticas son anónimas, viven en memoria y se reinician con el servidor. No se guardan los mensajes.</p>
+  </footer>
+  <script src="/app.js"></script>
+</body>
+</html>

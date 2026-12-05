@@ -1,0 +1,177 @@
+"use strict";
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const NIVELES = {
+    PELIGROSO: "🚨 Peligroso: no abras ese enlace",
+    SOSPECHOSO: "⚠️ Sospechoso: no lo abras ni des datos",
+    SIN_SENALES: "🔎 Sin señales claras de riesgo",
+    SIN_ENLACES: "ℹ️ No encontré enlaces",
+  };
+  const CORTO = { PELIGROSO: "Peligroso", SOSPECHOSO: "Sospechoso", SIN_SENALES: "Sin señales", SIN_ENLACES: "Sin enlaces" };
+  const ORIGEN = { telegram: "Telegram", web: "Panel web" };
+  const CONSEJOS = {
+    PELIGROSO: "No hagas clic ni instales nada. No compartas claves ni códigos. Si ya diste datos, llama a tu banco por su número oficial y cambia tus claves desde otro dispositivo.",
+    SOSPECHOSO: "Ante la duda, no hagas clic ni des datos. Confirma directamente con la empresa, por su número o app oficial.",
+    SIN_SENALES: "Eso no garantiza que sea seguro. Si te piden claves, códigos o dinero, desconfía.",
+  };
+
+  // ------------------------------------------------------------- revisar
+  const caja = $("texto");
+  caja.addEventListener("input", () => { $("contador").textContent = caja.value.length + " / 2000"; });
+  caja.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key === "Enter") revisar(); });
+  $("revisar").addEventListener("click", revisar);
+
+  function llenarLista(idLista, idCaja, items) {
+    const ul = $(idLista); ul.replaceChildren();
+    items.forEach((t) => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    $(idCaja).hidden = items.length === 0;
+  }
+
+  const PASOS = ["Entrando desde el servidor, tú no la abres", "Siguiendo redirecciones…",
+    "Buscando formularios de contraseña…", "Revisando antigüedad del dominio…", "Comparando con marcas conocidas…"];
+  let relojEscaneo = null;
+  function iniciarEscaneo() {
+    let i = 0; $("escaneo-paso").textContent = PASOS[0]; $("escaneo").hidden = false;
+    clearInterval(relojEscaneo);
+    relojEscaneo = setInterval(() => { i = (i + 1) % PASOS.length; $("escaneo-paso").textContent = PASOS[i]; }, 1800);
+  }
+  function detenerEscaneo() { clearInterval(relojEscaneo); $("escaneo").hidden = true; }
+
+  async function revisar() {
+    const texto = caja.value.trim();
+    const error = $("error"); error.hidden = true;
+    if (!texto) { error.textContent = "Escribe o pega un mensaje o enlace."; error.hidden = false; return; }
+    const boton = $("revisar");
+    boton.disabled = true; boton.textContent = "Revisando…";
+    $("resultado").hidden = true; iniciarEscaneo();
+    try {
+      const r = await fetch("/api/analizar", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }),
+      });
+      const datos = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(datos.error || "No pude revisar el mensaje. Intenta de nuevo.");
+      mostrar(datos);
+    } catch (e) {
+      $("resultado").hidden = true;
+      error.textContent = e.message || "Sin conexión con el servidor."; error.hidden = false;
+    } finally {
+      boton.disabled = false; boton.textContent = "Revisar"; detenerEscaneo();
+    }
+  }
+
+  function mostrar(d) {
+    const nivel = d.nivel;
+    const ins = $("res-nivel"); ins.textContent = NIVELES[nivel] || nivel; ins.className = "insignia " + nivel;
+    $("res-barra").parentElement.className = "medidor " + nivel;
+    $("res-barra").style.width = Math.min(100, Math.round((d.puntaje / 12) * 100)) + "%";
+    $("res-puntaje").textContent = "puntaje " + d.puntaje;
+    $("res-pagina").hidden = !d.paginas_revisadas;
+    const motivos = d.motivos.length ? d.motivos : ["No encontré señales claras de estafa en el texto."];
+    const ul = $("res-motivos"); ul.replaceChildren();
+    motivos.forEach((m) => { const li = document.createElement("li"); li.textContent = m; ul.appendChild(li); });
+    llenarLista("res-enlaces", "res-enlaces-caja", d.enlaces);
+    llenarLista("res-destino", "res-destino-caja", d.destinos);
+    const c = $("res-consejo"); c.textContent = CONSEJOS[nivel] || ""; c.hidden = !CONSEJOS[nivel];
+    $("resultado").hidden = false;
+    $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  // ---------------------------------------------------------- estadísticas
+  function pintarContadores(s) {
+    $("c-total").textContent = s.total;
+    $("c-pel").textContent = s.niveles.PELIGROSO;
+    $("c-sos").textContent = s.niveles.SOSPECHOSO;
+    $("c-sin").textContent = s.niveles.SIN_SENALES + s.niveles.SIN_ENLACES;
+    $("c-pag").textContent = s.paginas_revisadas;
+  }
+
+  function pintarGrafico(horas) {
+    const g = $("grafico"); g.replaceChildren();
+    const max = Math.max(1, ...horas.map((h) => h.total));
+    horas.forEach((h) => {
+      const col = document.createElement("div"); col.className = "col";
+      const b = document.createElement("div"); b.className = "barra-g";
+      b.style.height = Math.round((h.total / max) * 100) + "%";
+      const hora = new Date(h.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      b.title = hora + ": " + h.total + " revisiones, " + h.peligrosos + " peligrosas";
+      if (h.peligrosos) {
+        const r = document.createElement("div"); r.className = "rojo";
+        r.style.height = Math.round((h.peligrosos / h.total) * 100) + "%"; b.appendChild(r);
+      }
+      const e = document.createElement("small"); e.textContent = new Date(h.t).getHours();
+      col.append(b, e); g.appendChild(col);
+    });
+  }
+
+  function pintarSenales(lista) {
+    const ol = $("senales"); ol.replaceChildren();
+    lista.forEach((s) => {
+      const li = document.createElement("li"); li.textContent = s.texto + " ";
+      const n = document.createElement("span"); n.textContent = "×" + s.n; li.appendChild(n); ol.appendChild(li);
+    });
+    $("senales-vacio").hidden = lista.length > 0;
+  }
+
+  function filaFeed(e, nuevo) {
+    const li = document.createElement("li"); if (nuevo) li.className = "nuevo";
+    const h = document.createElement("span"); h.className = "hora";
+    h.textContent = new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const et = document.createElement("span"); et.className = "etiqueta " + e.nivel; et.textContent = CORTO[e.nivel] || e.nivel;
+    const m = document.createElement("span"); m.className = "meta";
+    m.textContent = (ORIGEN[e.origen] || e.origen) + " · puntaje " + e.puntaje + (e.paginas ? " · visité " + e.paginas + " página(s)" : "");
+    li.append(h, et, m); return li;
+  }
+
+  function pintarFeed(lista) {
+    const ul = $("feed"); ul.replaceChildren();
+    lista.forEach((e) => ul.appendChild(filaFeed(e, false)));
+    $("feed-vacio").hidden = lista.length > 0;
+  }
+
+  let estado = null;
+  async function cargarStats() {
+    try {
+      const r = await fetch("/api/stats", { cache: "no-store" });
+      estado = await r.json();
+      pintarContadores(estado); pintarGrafico(estado.horas); pintarSenales(estado.senales); pintarFeed(estado.recientes);
+    } catch (_) { /* se reintenta solo */ }
+  }
+
+  let temporizador = null;
+  function alLlegarEvento(e) {
+    if (estado) {
+      estado.total++; estado.niveles[e.nivel] = (estado.niveles[e.nivel] || 0) + 1;
+      estado.paginas_revisadas += e.paginas || 0; pintarContadores(estado);
+    }
+    const ul = $("feed"); ul.prepend(filaFeed(e, true));
+    while (ul.children.length > 15) ul.lastChild.remove();
+    $("feed-vacio").hidden = true;
+    clearTimeout(temporizador); temporizador = setTimeout(cargarStats, 1200); // refresca gráfico y señales
+  }
+
+  // ------------------------------------------------------------ tiempo real
+  function estadoVivo(on, texto) {
+    $("vivo").classList.toggle("on", on); $("vivo-texto").textContent = texto;
+  }
+  function conectar() {
+    if (!("EventSource" in window)) { estadoVivo(false, "Actualizando cada 20 s"); setInterval(cargarStats, 20000); return; }
+    const fuente = new EventSource("/api/eventos");
+    fuente.onopen = () => estadoVivo(true, "En vivo");
+    fuente.onerror = () => estadoVivo(false, "Reconectando…");
+    fuente.addEventListener("analisis", (m) => { try { alLlegarEvento(JSON.parse(m.data)); } catch (_) {} });
+  }
+
+  cargarStats(); conectar();
+  setInterval(cargarStats, 60000);
+})();
+
+(function () {
+  const b = document.getElementById("tema"), r = document.documentElement;
+  function pintar() { b.textContent = r.dataset.tema === "oscuro" ? "☀️ Claro" : "🌙 Oscuro"; }
+  b.addEventListener("click", () => {
+    if (r.dataset.tema === "oscuro") delete r.dataset.tema; else r.dataset.tema = "oscuro";
+    try { localStorage.setItem("tema", r.dataset.tema || "claro"); } catch (e) {}
+    pintar();
+  });
+  pintar();
+})();
