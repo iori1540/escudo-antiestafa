@@ -1,0 +1,80 @@
+"""Convierte un Resultado en el texto que ve el usuario (HTML de Telegram o texto plano)."""
+from __future__ import annotations
+
+import html
+
+from .analyzer import (
+    NIVEL_PELIGROSO,
+    NIVEL_SIN_ENLACES,
+    NIVEL_SIN_SENALES,
+    NIVEL_SOSPECHOSO,
+    Resultado,
+    ocultar_enlace,
+)
+
+TEXTO_INICIO = (
+    "🛡️ <b>Escudo Antiestafa</b>\n\n"
+    "Reenvíame o pega aquí un mensaje o enlace que te parezca raro y te digo "
+    "si tiene señales de estafa.\n\n"
+    "• Nunca abro los enlaces: solo analizo el texto.\n"
+    "• No guardo tus mensajes.\n"
+    "• Puedo equivocarme: si dudas, no hagas clic.\n\n"
+    "Escribe /ayuda para ver ejemplos."
+)
+
+TEXTO_AYUDA = (
+    "ℹ️ <b>Cómo usarme</b>\n\n"
+    "1. Copia el mensaje o enlace sospechoso (de WhatsApp, SMS, etc.).\n"
+    "2. Pégalo aquí o reenvíamelo.\n"
+    "3. Te respondo con el nivel de riesgo y los motivos.\n\n"
+    "<b>Regla de oro:</b> el banco, Yape o la SUNAT nunca te piden tu clave, "
+    "un código de verificación ni que instales apps por mensaje.\n\n"
+    "Si ya diste datos o instalaste algo, llama a tu banco por el número oficial "
+    "de tu tarjeta y cambia tus claves desde otro dispositivo."
+)
+
+_ENCABEZADOS = {
+    NIVEL_PELIGROSO: "🚨 <b>PELIGROSO — no abras ese enlace</b>",
+    NIVEL_SOSPECHOSO: "⚠️ <b>SOSPECHOSO — no lo abras ni des datos</b>",
+    NIVEL_SIN_SENALES: "🔎 <b>No encontré señales claras de riesgo</b>\nEso no garantiza que sea seguro.",
+    NIVEL_SIN_ENLACES: "ℹ️ <b>No encontré enlaces en el mensaje.</b>",
+}
+
+_CONSEJOS = (
+    "\n<b>Qué hacer:</b>\n"
+    "• No hagas clic ni instales nada.\n"
+    "• No compartas claves ni códigos.\n"
+    "• Bloquea y reporta el número.\n"
+    "• Si ya diste datos, llama a tu banco por su número oficial."
+)
+
+_MAX_MOTIVOS = 8
+
+
+def formatear(resultado: Resultado, usar_html: bool = True) -> str:
+    """Devuelve el mensaje de respuesta. Con usar_html=False devuelve texto plano."""
+    lineas = [_ENCABEZADOS[resultado.nivel]]
+
+    motivos = resultado.motivos[:_MAX_MOTIVOS]
+    if motivos:
+        lineas.append("\n<b>Motivos:</b>")
+        lineas += [f"• {html.escape(m)}" for m in motivos]
+
+    if resultado.urls:
+        lineas.append("\n<b>Enlaces analizados</b> (los muestro «apagados» para que no los toques):")
+        for u in resultado.urls[:5]:
+            lineas.append(f"• <code>{html.escape(ocultar_enlace(u.url))}</code>")
+
+    if resultado.nivel in (NIVEL_PELIGROSO, NIVEL_SOSPECHOSO):
+        lineas.append(_CONSEJOS)
+
+    texto = "\n".join(lineas)
+    if usar_html:
+        return texto[:4000]
+    return _a_texto_plano(texto)
+
+
+def _a_texto_plano(texto: str) -> str:
+    for etiqueta in ("<b>", "</b>", "<code>", "</code>"):
+        texto = texto.replace(etiqueta, "")
+    return html.unescape(texto)

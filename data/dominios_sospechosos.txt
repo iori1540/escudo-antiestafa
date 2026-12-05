@@ -1,0 +1,7 @@
+# Lista de dominios reportados como estafa (uno por línea).
+# Las líneas que empiezan con # se ignoran.
+# Agrega aquí los dominios de estafas que vayas encontrando.
+# Si añades "ejemplo.com", también se bloquea "pagos.ejemplo.com".
+
+# Dominio de prueba (no existe de verdad; sirve para las pruebas automáticas):
+estafa-ejemplo.test
