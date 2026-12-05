@@ -27,12 +27,28 @@
     $(idCaja).hidden = items.length === 0;
   }
 
+  const PASOS = ["Entrando desde el servidor, tú no la abres", "Siguiendo redirecciones…",
+    "Buscando formularios de contraseña…", "Revisando antigüedad del dominio…", "Comparando con marcas conocidas…"];
+  let relojEscaneo = null;
+  function iniciarEscaneo() {
+    let i = 0; $("escaneo-paso").textContent = PASOS[0]; $("escaneo-titulo").textContent = "Analizando la página…";
+    $("escaneo").classList.add("activo");
+    clearInterval(relojEscaneo);
+    relojEscaneo = setInterval(() => { i = (i + 1) % PASOS.length; $("escaneo-paso").textContent = PASOS[i]; }, 1800);
+  }
+  function detenerEscaneo() {
+    clearInterval(relojEscaneo); $("escaneo").classList.remove("activo");
+    $("escaneo-titulo").textContent = "Escáner listo";
+    $("escaneo-paso").textContent = "Pega un mensaje o enlace y pulsa Revisar";
+  }
+
   async function revisar() {
     const texto = caja.value.trim();
     const error = $("error"); error.hidden = true;
     if (!texto) { error.textContent = "Escribe o pega un mensaje o enlace."; error.hidden = false; return; }
     const boton = $("revisar");
     boton.disabled = true; boton.textContent = "Revisando…";
+    $("resultado").hidden = true; iniciarEscaneo();
     try {
       const r = await fetch("/api/analizar", {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }),
@@ -44,7 +60,7 @@
       $("resultado").hidden = true;
       error.textContent = e.message || "Sin conexión con el servidor."; error.hidden = false;
     } finally {
-      boton.disabled = false; boton.textContent = "Revisar";
+      boton.disabled = false; boton.textContent = "Revisar"; detenerEscaneo();
     }
   }
 

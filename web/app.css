@@ -114,3 +114,26 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
   min-height: 36px; min-width: 36px; padding: 4px 12px; font-size: .85rem; font-weight: 600; cursor: pointer; }
 .tema:hover { background: var(--panel-2); }
 .derecha { display: flex; align-items: center; gap: 10px; }
+
+.escaneo { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 18px 0 0; padding: 16px;
+  border: 1px solid var(--borde); border-radius: var(--radio); background: var(--panel-2); }
+.pagina-sim { position: relative; width: 150px; height: 104px; flex: none; overflow: hidden;
+  border: 2px solid var(--borde); border-radius: 10px; background: var(--panel); }
+.barra-sim { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--borde); }
+.barra-sim i { width: 7px; height: 7px; border-radius: 50%; background: var(--borde); }
+.barra-sim b { flex: 1; height: 8px; margin-left: 6px; border-radius: 4px; background: var(--borde); }
+.lineas-sim { padding: 10px; display: grid; gap: 8px; }
+.lineas-sim span { height: 7px; border-radius: 4px; background: var(--borde); }
+.lineas-sim span:nth-child(2) { width: 80%; } .lineas-sim span:nth-child(3) { width: 92%; }
+.lineas-sim span:nth-child(4) { width: 60%; } .lineas-sim span:nth-child(5) { width: 75%; }
+.rayo { position: absolute; left: 0; right: 0; height: 26px; top: -26px;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--acento) 45%, transparent), transparent);
+  border-bottom: 2px solid var(--acento); animation: barrido 2.4s ease-in-out infinite; opacity: .9; }
+@keyframes barrido { 0% { top: -26px; } 100% { top: 104px; } }
+.escaneo-texto { display: grid; gap: 4px; }
+.escaneo-texto strong { font-size: 1.05rem; }
+.escaneo-texto span { color: var(--suave); font-size: .9rem; }
+.escaneo.activo { border-color: var(--acento); }
+.escaneo.activo .pagina-sim { border-color: var(--acento); }
+.escaneo.activo .rayo { animation-duration: 1.2s; opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .rayo { animation: none; top: 40px; } }
