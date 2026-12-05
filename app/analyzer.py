@@ -52,6 +52,8 @@ class Resultado:
     puntaje_texto: int = 0
     puntaje_extra: int = 0
     hallazgos_extra: list[str] = field(default_factory=list)
+    paginas_revisadas: int = 0                       # páginas a las que entró el bot
+    destinos: list[str] = field(default_factory=list)  # destinos finales tras redirecciones
 
     @property
     def puntaje(self) -> int:

@@ -10,7 +10,7 @@ te responde con el nivel de riesgo y los motivos.
 
 | ✅ Hace | ❌ No hace |
 |---|---|
-| Detecta enlaces acortados, dominios que imitan al banco, `.apk`, pedidos de clave | No abre ni descarga los enlaces |
+| Detecta enlaces acortados, dominios que imitan al banco, `.apk`, pedidos de clave | No ejecuta JavaScript ni descarga archivos de las páginas |
 | Reconoce frases típicas de estafa en español | No lee tu WhatsApp (no existe forma oficial) |
 | Consulta Google Safe Browsing y VirusTotal (opcional) | No analiza el contenido de archivos |
 | Muestra los enlaces «apagados» (`hxxp://sitio[.]com`) | No guarda tus mensajes |
@@ -99,7 +99,10 @@ python -m pytest
 
 ## Privacidad
 
-- El bot no abre enlaces, no descarga archivos y no guarda los mensajes.
+- El bot entra a las páginas desde su servidor (nunca desde el teléfono de quien pregunta), no ejecuta
+  JavaScript, no descarga archivos y no guarda los mensajes.
+- La página visitada ve la dirección del servidor del bot. La consulta de antigüedad del dominio
+  (RDAP) solo envía el nombre del dominio.
 - A Safe Browsing y VirusTotal solo se les envía la **dirección** del enlace.
 - Si algún día lo ofreces a otras personas, aplica la ley peruana de protección
   de datos personales y publica un aviso de privacidad claro.
@@ -148,3 +151,32 @@ Notas del plan gratis:
 - El disco no es permanente: lo que agregues con `/agregar` se pierde al reiniciar,
   salvo que lo subas a GitHub.
 - El token va solo en las variables de Render, nunca en el código.
+
+
+## Inspector de páginas (el bot entra por ti)
+
+Cuando el mensaje trae un enlace, el bot lo **visita desde su servidor** y revisa:
+
+| Qué mira | Puntos |
+|---|---|
+| El enlace es una descarga `.apk` | +8 |
+| La descarga es otro archivo | +5 |
+| La página imita a una marca (BCP, Yape...) y pide datos | +5 |
+| Dominio registrado hace menos de 30 días (RDAP) / menos de 90 | +4 / +2 |
+| Pide datos sensibles (clave, tarjeta, código, DNI) | +3 |
+| El formulario envía los datos a otro sitio | +3 |
+| Pide una contraseña | +2 |
+| Iframes ocultos / redirección automática a otro sitio | +2 |
+| Muchas redirecciones | +1 |
+| Un acortador que termina en un sitio sospechoso | suma lo que valga el destino final |
+
+Los sitios oficiales de la lista de marcas no reciben reglas de contenido.
+
+**Seguridad del inspector** (`app/inspector.py`):
+- No ejecuta JavaScript ni descarga archivos: lee como máximo 300 KB de HTML como texto.
+- Bloquea direcciones internas (localhost, redes privadas) antes de cada redirección.
+- Máximo 5 redirecciones, solo puertos 80 y 443, sin cookies, con tiempo límite.
+- Máximo 2 páginas por mensaje, 15 revisiones por persona cada hora y 3 visitas a la vez.
+
+**Límites:** hay estafas que muestran una página limpia a los robots (cloaking) o que
+cargan todo con JavaScript. Un resultado sin señales nunca es una garantía.

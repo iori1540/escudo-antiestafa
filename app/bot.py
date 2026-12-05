@@ -1,11 +1,14 @@
 """Bot de Telegram. Recibe mensajes, los analiza y responde con el nivel de riesgo.
 
-El bot NUNCA abre los enlaces y NO guarda los mensajes.
+El bot entra a las páginas desde su servidor (nunca desde el teléfono de la persona),
+sin ejecutar nada, y NO guarda los mensajes.
 """
 from __future__ import annotations
 
+import asyncio
 import html
 import logging
+from urllib.parse import urlparse
 
 import httpx
 from telegram import Update
@@ -13,7 +16,7 @@ from telegram.constants import ParseMode
 from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from .analyzer import analizar_mensaje, analizar_nombre_archivo, cargar_lista, ocultar_enlace
+from .analyzer import _dominio_base, analizar_mensaje, analizar_nombre_archivo, cargar_lista, ocultar_enlace
 from .comunidad import (
     MAX_CARACTERES,
     Limitador,
@@ -23,6 +26,7 @@ from .comunidad import (
 )
 from .config import Config
 from .formato import TEXTO_AYUDA, TEXTO_INICIO, formatear
+from .inspector import es_sitio_oficial, revisar_pagina
 from .reputation import (
     MAX_URLS_VT,
     TRADUCCION_AMENAZAS,
@@ -31,6 +35,10 @@ from .reputation import (
 )
 
 log = logging.getLogger(__name__)
+
+MAX_PAGINAS = 2           # páginas que se revisan por mensaje
+MAX_REVISIONES_HORA = 15  # revisiones por persona cada hora
+REVISIONES_A_LA_VEZ = 3   # visitas simultáneas en todo el bot
 
 
 async def _enriquecer(resultado, cfg: Config, cliente: httpx.AsyncClient) -> None:
@@ -54,6 +62,32 @@ async def _enriquecer(resultado, cfg: Config, cliente: httpx.AsyncClient) -> Non
             resultado.agregar_extra(2, f"VirusTotal: {malicioso + sospechoso} motor(es) lo marcan como sospechoso")
 
 
+async def _inspeccionar(resultado, user_id: int, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """El bot entra a las páginas por la persona y suma lo que encuentre."""
+    bd = context.application.bot_data
+    candidatas = [u for u in resultado.urls if u.puntaje < 10 and not es_sitio_oficial(u.host)][:MAX_PAGINAS]
+    if not candidatas:
+        return
+    if not bd["limitador_paginas"].permitir(user_id):
+        resultado.agregar_extra(0, "No revisé la página porque pediste muchas revisiones en la última hora")
+        return
+    async with bd["semaforo"]:
+        for u in candidatas:
+            try:
+                insp, hallazgos = await revisar_pagina(u.url, bd["lista_negra"], bd["http"])
+            except Exception:  # una página rara nunca debe tumbar la respuesta
+                log.exception("Falló la revisión de una página")
+                continue
+            if insp.entro:
+                resultado.paginas_revisadas += 1
+            if insp.entro and insp.url_final and insp.url_final not in resultado.destinos:
+                host_final = (urlparse(insp.url_final).hostname or "").lower()
+                if host_final and _dominio_base(host_final) != _dominio_base(u.host):
+                    resultado.destinos.append(insp.url_final)  # el enlace llevaba a otro sitio
+            for puntos, motivo in hallazgos:
+                resultado.agregar_extra(puntos, motivo)
+
+
 async def _inicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text(TEXTO_INICIO, parse_mode=ParseMode.HTML)
 
@@ -70,6 +104,12 @@ async def _texto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     cliente: httpx.AsyncClient = context.application.bot_data["http"]
 
     resultado = analizar_mensaje(texto, lista_negra)
+    if resultado.urls:
+        try:
+            await msg.chat.send_action("typing")
+        except Exception:
+            pass
+        await _inspeccionar(resultado, msg.from_user.id, context)
     await _enriquecer(resultado, cfg, cliente)
     await msg.reply_text(
         formatear(resultado),
@@ -192,6 +232,7 @@ async def _agregar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def _al_iniciar(app: Application) -> None:
     app.bot_data["http"] = httpx.AsyncClient(timeout=8.0)
+    app.bot_data["semaforo"] = asyncio.Semaphore(REVISIONES_A_LA_VEZ)
 
 
 async def _al_cerrar(app: Application) -> None:
@@ -209,6 +250,7 @@ def crear_aplicacion(cfg: Config) -> Application:
     app.bot_data["cfg"] = cfg
     app.bot_data["lista_negra"] = cargar_lista(cfg.ruta_lista_negra)
     app.bot_data["limitador"] = Limitador()
+    app.bot_data["limitador_paginas"] = Limitador(maximo=MAX_REVISIONES_HORA)
 
     privado = filters.ChatType.PRIVATE
     app.add_handler(CommandHandler("start", _inicio, filters=privado))

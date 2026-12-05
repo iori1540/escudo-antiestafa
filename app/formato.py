@@ -16,7 +16,7 @@ TEXTO_INICIO = (
     "🛡️ <b>Escudo Antiestafa</b>\n\n"
     "Reenvíame o pega aquí un mensaje o enlace que te parezca raro y te digo "
     "si tiene señales de estafa.\n\n"
-    "• Nunca abro los enlaces: solo analizo el texto.\n"
+    "• Tú no abres nada: si hay un enlace, entro yo a la página desde mis servidores, sin ejecutar nada.\n"
     "• No guardo tus mensajes.\n"
     "• Puedo equivocarme: si dudas, no hagas clic.\n\n"
     "Escribe /ayuda para ver ejemplos."
@@ -31,6 +31,8 @@ TEXTO_AYUDA = (
     "un código de verificación ni que instales apps por mensaje.\n\n"
     "Si ya diste datos o instalaste algo, llama a tu banco por el número oficial "
     "de tu tarjeta y cambia tus claves desde otro dispositivo.\n\n"
+    "<b>Sobre las revisiones:</b> la página ve la dirección de mi servidor, nunca la tuya. "
+    "Algunas estafas se esconden de los robots, así que un resultado sin señales no es una garantía.\n\n"
     "<b>Comandos:</b>\n"
     "/reportar — avisa de una estafa que encontraste\n"
     "/alertas — canal con las estafas nuevas\n"
@@ -68,6 +70,11 @@ def formatear(resultado: Resultado, usar_html: bool = True) -> str:
         lineas.append("\n<b>Enlaces analizados</b> (los muestro «apagados» para que no los toques):")
         for u in resultado.urls[:5]:
             lineas.append(f"• <code>{html.escape(ocultar_enlace(u.url))}</code>")
+
+    if resultado.paginas_revisadas:
+        lineas.append("\n🕵️ Entré a la página por ti desde mis servidores (tú no la abriste).")
+    for d in resultado.destinos[:3]:
+        lineas.append(f"Destino final: <code>{html.escape(ocultar_enlace(d))}</code>")
 
     if resultado.nivel in (NIVEL_PELIGROSO, NIVEL_SOSPECHOSO):
         lineas.append(_CONSEJOS)
