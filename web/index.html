@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f1419">
+  <meta name="theme-color" content="#eef3fb">
   <title>Escudo Antiestafa · Panel</title>
   <link rel="icon" href="/icono.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="/app.css">
+  <script src="/tema.js"></script>
 </head>
 <body>
   <header class="barra">
@@ -18,8 +19,11 @@
         <p>Revisa un mensaje o enlace antes de hacer clic</p>
       </div>
     </div>
-    <div class="vivo" id="vivo" role="status" aria-live="polite">
-      <span class="punto"></span><span id="vivo-texto">Conectando…</span>
+    <div class="derecha">
+      <button id="tema" class="tema" type="button" aria-label="Cambiar entre tema claro y oscuro">🌙 Oscuro</button>
+      <div class="vivo" id="vivo" role="status" aria-live="polite">
+        <span class="punto"></span><span id="vivo-texto">Conectando…</span>
+      </div>
     </div>
   </header>
 

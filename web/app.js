@@ -153,3 +153,14 @@
   cargarStats(); conectar();
   setInterval(cargarStats, 60000);
 })();
+
+(function () {
+  const b = document.getElementById("tema"), r = document.documentElement;
+  function pintar() { b.textContent = r.dataset.tema === "oscuro" ? "☀️ Claro" : "🌙 Oscuro"; }
+  b.addEventListener("click", () => {
+    if (r.dataset.tema === "oscuro") delete r.dataset.tema; else r.dataset.tema = "oscuro";
+    try { localStorage.setItem("tema", r.dataset.tema || "claro"); } catch (e) {}
+    pintar();
+  });
+  pintar();
+})();

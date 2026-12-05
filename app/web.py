@@ -120,6 +120,7 @@ def crear_web(application, ruta_telegram: str = "", secreto: str = "") -> Starle
         Route("/", archivo("index.html", "text/html; charset=utf-8")),
         Route("/app.css", archivo("app.css", "text/css; charset=utf-8")),
         Route("/app.js", archivo("app.js", "text/javascript; charset=utf-8")),
+        Route("/tema.js", archivo("tema.js", "text/javascript; charset=utf-8")),
         Route("/manifest.json", archivo("manifest.json", "application/manifest+json")),
         Route("/icono.svg", archivo("icono.svg", "image/svg+xml")),
         Route("/api/analizar", api_analizar, methods=["POST"]),
