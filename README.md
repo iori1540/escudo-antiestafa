@@ -111,3 +111,40 @@ python -m pytest
 3. Hacer una **extensión de Chrome** que use `app/analyzer.py` como base de reglas.
 4. Agregar una versión web simple (Flask o FastAPI) con la misma lógica.
 5. Más adelante: app Android (tiene restricciones de Google Play para leer notificaciones).
+
+---
+
+# Versión 2: comunidad y nube
+
+## Comandos nuevos
+
+| Comando | Quién | Qué hace |
+|---|---|---|
+| `/reportar` | Todos | Envía un mensaje o enlace de estafa al administrador (sin nombre). Máximo 5 por hora por persona. |
+| `/alertas` | Todos | Muestra el enlace del canal de Telegram con las estafas nuevas. |
+| `/miid` | Todos | Muestra tu ID de Telegram (lo necesitas para `ADMIN_CHAT_ID`). |
+| `/agregar dominio.com` | Solo el administrador | Bloquea el dominio al instante y avisa cómo dejarlo permanente. |
+
+Los reportes **no se guardan en ninguna base de datos**: llegan al chat del administrador
+y él decide qué dominios entran a la lista. Así nadie puede llenar la lista con reportes falsos.
+Para que un dominio quede permanente, agrégalo a `data/dominios_sospechosos.txt` y haz `git push`.
+
+## Configurar al administrador y el canal (opcional)
+
+1. Escríbele `/miid` a tu bot y copia el número.
+2. En `.env`: `ADMIN_CHAT_ID=ese_numero`
+3. Crea un **canal** de Telegram (Nuevo canal → público), publica ahí las alertas y pon
+   en `.env`: `CANAL_ALERTAS=https://t.me/nombre_del_canal`
+
+## Publicarlo gratis en Render
+
+1. Sube el proyecto a GitHub (`git add .`, `git commit`, `git push`).
+2. En render.com: **New → Blueprint**, conecta tu repositorio. Lee `render.yaml`.
+3. Render pide los valores: pega `TELEGRAM_TOKEN` (y `ADMIN_CHAT_ID`, `CANAL_ALERTAS` si los usas).
+4. Pulsa **Apply**. Al terminar, el bot responde en Telegram.
+
+Notas del plan gratis:
+- Tras ~15 minutos sin uso el servicio se duerme; el siguiente mensaje puede tardar cerca de 1 minuto.
+- El disco no es permanente: lo que agregues con `/agregar` se pierde al reiniciar,
+  salvo que lo subas a GitHub.
+- El token va solo en las variables de Render, nunca en el código.

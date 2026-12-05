@@ -12,7 +12,14 @@ from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from .analyzer import analizar_mensaje, analizar_nombre_archivo, cargar_lista
+from .analyzer import analizar_mensaje, analizar_nombre_archivo, cargar_lista, ocultar_enlace
+from .comunidad import (
+    MAX_CARACTERES,
+    Limitador,
+    agregar_a_lista,
+    es_dominio_oficial,
+    limpiar_dominio,
+)
 from .config import Config
 from .formato import TEXTO_AYUDA, TEXTO_INICIO, formatear
 from .reputation import (
@@ -86,6 +93,97 @@ async def _documento(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None
     await msg.reply_text(formatear(resultado), parse_mode=ParseMode.HTML)
 
 
+USO_REPORTAR = (
+    "📩 <b>Reportar una estafa</b>\n\n"
+    "Escribe <code>/reportar</code> seguido del mensaje o enlace, o responde al mensaje "
+    "sospechoso con <code>/reportar</code>.\n\n"
+    "Tu reporte se envía <b>sin tu nombre</b> al administrador, que decide si el dominio "
+    "entra a la lista de bloqueo. No pongas datos personales ni claves."
+)
+
+
+async def _reportar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    msg = update.message
+    cfg: Config = context.application.bot_data["cfg"]
+    if cfg.admin_chat_id is None:
+        await msg.reply_text("Los reportes todavía no están activados en este bot.")
+        return
+
+    texto = " ".join(context.args) if context.args else ""
+    if not texto and msg.reply_to_message:
+        texto = msg.reply_to_message.text or msg.reply_to_message.caption or ""
+    texto = texto.strip()
+    if not texto:
+        await msg.reply_text(USO_REPORTAR, parse_mode=ParseMode.HTML)
+        return
+
+    limitador: Limitador = context.application.bot_data["limitador"]
+    if not limitador.permitir(msg.from_user.id):
+        await msg.reply_text("Ya enviaste varios reportes en la última hora. Intenta más tarde.")
+        return
+
+    texto = texto[:MAX_CARACTERES]
+    lista_negra: set[str] = context.application.bot_data["lista_negra"]
+    resultado = analizar_mensaje(texto, lista_negra)
+    # Apagamos los enlaces para que el administrador no los toque sin querer.
+    seguro = texto
+    for u in sorted(resultado.urls, key=lambda x: len(x.url), reverse=True):
+        seguro = seguro.replace(u.url, ocultar_enlace(u.url))
+    enlaces = ", ".join(ocultar_enlace(u.url) for u in resultado.urls[:5]) or "ninguno"
+    aviso = (
+        "📩 Nuevo reporte (anónimo)\n"
+        f"Análisis automático: {resultado.nivel} (puntaje {resultado.puntaje})\n"
+        f"Enlaces: {enlaces}\n\n"
+        f"Texto:\n{seguro}\n\n"
+        "Para bloquear un dominio: /agregar dominio.com"
+    )
+    await context.bot.send_message(chat_id=cfg.admin_chat_id, text=aviso, disable_web_page_preview=True)
+    await msg.reply_text("✅ Gracias. Tu reporte fue enviado. Mientras tanto, no abras ese enlace.")
+
+
+async def _miid(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    await update.message.reply_text(
+        f"Tu ID de Telegram es: <code>{update.effective_user.id}</code>",
+        parse_mode=ParseMode.HTML,
+    )
+
+
+async def _alertas(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    cfg: Config = context.application.bot_data["cfg"]
+    if cfg.canal_alertas:
+        await update.message.reply_text(
+            f"🔔 Únete al canal de alertas para enterarte de las estafas nuevas:\n{cfg.canal_alertas}"
+        )
+    else:
+        await update.message.reply_text("Todavía no hay un canal de alertas configurado.")
+
+
+async def _agregar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    """Solo para el administrador: bloquea un dominio de inmediato."""
+    msg = update.message
+    cfg: Config = context.application.bot_data["cfg"]
+    if cfg.admin_chat_id is None or update.effective_user.id != cfg.admin_chat_id:
+        return  # los demás no ven este comando
+    dominio = limpiar_dominio(" ".join(context.args)) if context.args else None
+    if not dominio:
+        await msg.reply_text("Uso: /agregar dominio.com")
+        return
+    if es_dominio_oficial(dominio):
+        await msg.reply_text(f"No lo agrego: {dominio} parece un sitio oficial.")
+        return
+    lista_negra: set[str] = context.application.bot_data["lista_negra"]
+    if dominio in lista_negra:
+        await msg.reply_text(f"{dominio} ya estaba en la lista.")
+        return
+    lista_negra.add(dominio)
+    agregar_a_lista(cfg.ruta_lista_negra, dominio)
+    await msg.reply_text(
+        f"✅ Bloqueado: {dominio}\n\n"
+        "Ya funciona, pero en la nube se borra al reiniciar. Para que quede permanente, "
+        f"agrega la línea «{dominio}» a data/dominios_sospechosos.txt en GitHub."
+    )
+
+
 async def _al_iniciar(app: Application) -> None:
     app.bot_data["http"] = httpx.AsyncClient(timeout=8.0)
 
@@ -104,10 +202,15 @@ def crear_aplicacion(cfg: Config) -> Application:
     )
     app.bot_data["cfg"] = cfg
     app.bot_data["lista_negra"] = cargar_lista(cfg.ruta_lista_negra)
+    app.bot_data["limitador"] = Limitador()
 
     privado = filters.ChatType.PRIVATE
     app.add_handler(CommandHandler("start", _inicio, filters=privado))
     app.add_handler(CommandHandler("ayuda", _ayuda, filters=privado))
+    app.add_handler(CommandHandler("reportar", _reportar, filters=privado))
+    app.add_handler(CommandHandler("alertas", _alertas, filters=privado))
+    app.add_handler(CommandHandler("miid", _miid, filters=privado))
+    app.add_handler(CommandHandler("agregar", _agregar, filters=privado))
     app.add_handler(MessageHandler(privado & filters.Document.ALL, _documento))
     app.add_handler(MessageHandler(privado & (filters.TEXT | filters.CAPTION) & ~filters.COMMAND, _texto))
     return app

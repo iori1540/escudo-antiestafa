@@ -30,7 +30,11 @@ TEXTO_AYUDA = (
     "<b>Regla de oro:</b> el banco, Yape o la SUNAT nunca te piden tu clave, "
     "un código de verificación ni que instales apps por mensaje.\n\n"
     "Si ya diste datos o instalaste algo, llama a tu banco por el número oficial "
-    "de tu tarjeta y cambia tus claves desde otro dispositivo."
+    "de tu tarjeta y cambia tus claves desde otro dispositivo.\n\n"
+    "<b>Comandos:</b>\n"
+    "/reportar — avisa de una estafa que encontraste\n"
+    "/alertas — canal con las estafas nuevas\n"
+    "/ayuda — este mensaje"
 )
 
 _ENCABEZADOS = {
