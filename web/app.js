@@ -59,7 +59,7 @@
       });
       const datos = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(datos.error || "No pude revisar el mensaje. Intenta de nuevo.");
-      mostrar(datos);
+      mostrar(datos); if (window.guardarHistorial) window.guardarHistorial(texto, datos);
     } catch (e) {
       $("resultado").hidden = true;
       error.textContent = e.message || "Sin conexión con el servidor."; error.hidden = false;
@@ -192,4 +192,33 @@
     caja.value = ""; caja.dispatchEvent(new Event("input"));
     caja.focus();
   });
+})();
+
+(function () {
+  const CLAVE = "historial", MAX = 50;
+  const CORTO = { PELIGROSO: "Peligroso", SOSPECHOSO: "Sospechoso", SIN_SENALES: "Sin se\u00f1ales", SIN_ENLACES: "Sin enlaces" };
+  function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || "[]"); } catch (e) { return []; } }
+  function escribir(l) { try { localStorage.setItem(CLAVE, JSON.stringify(l)); } catch (e) {} }
+  function apagar(s) { return s.replace(/https?:\/\//gi, (m) => m.replace("tt", "xx")).replace(/\./g, "[.]"); }
+  function pintar() {
+    const lista = leer(), ul = document.getElementById("historial"); ul.replaceChildren();
+    lista.forEach((e) => {
+      const li = document.createElement("li");
+      const h = document.createElement("span"); h.className = "hora";
+      h.textContent = new Date(e.t).toLocaleString([], { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+      const et = document.createElement("span"); et.className = "etiqueta " + e.nivel; et.textContent = CORTO[e.nivel] || e.nivel;
+      const tx = document.createElement("span"); tx.className = "texto-h"; tx.textContent = e.texto;
+      const m = document.createElement("span"); m.className = "meta"; m.textContent = "puntaje " + e.puntaje;
+      li.append(h, et, tx, m); ul.append(li);
+    });
+    document.getElementById("hist-vacio").hidden = lista.length > 0;
+    document.getElementById("borrar-hist").hidden = lista.length === 0;
+  }
+  window.guardarHistorial = function (texto, d) {
+    const muestra = (d.enlaces && d.enlaces[0]) || apagar(texto.slice(0, 80));
+    const lista = leer(); lista.unshift({ t: Date.now(), nivel: d.nivel, puntaje: d.puntaje, texto: muestra });
+    escribir(lista.slice(0, MAX)); pintar();
+  };
+  document.getElementById("borrar-hist").addEventListener("click", () => { escribir([]); pintar(); });
+  pintar();
 })();

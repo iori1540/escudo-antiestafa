@@ -144,3 +144,8 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 
 .secundario { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); }
 .secundario:hover { background: var(--panel-2); filter: none; }
+
+.etiqueta.SIN_ENLACES, .feed .etiqueta.SIN_ENLACES { background: var(--neutro); }
+.enc-hist { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.chico-btn { min-height: 34px; padding: 4px 14px; font-size: .85rem; }
+.feed .texto-h { flex: 1 1 220px; word-break: break-all; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
