@@ -5,18 +5,15 @@ sin ejecutar nada, y NO guarda los mensajes.
 """
 from __future__ import annotations
 
-import asyncio
 import html
 import logging
-from urllib.parse import urlparse
 
-import httpx
 from telegram import Update
 from telegram.constants import ParseMode
 from telegram.error import TelegramError
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from .analyzer import _dominio_base, analizar_mensaje, analizar_nombre_archivo, cargar_lista, ocultar_enlace
+from .analyzer import analizar_mensaje, analizar_nombre_archivo, ocultar_enlace
 from .comunidad import (
     MAX_CARACTERES,
     Limitador,
@@ -26,66 +23,9 @@ from .comunidad import (
 )
 from .config import Config
 from .formato import TEXTO_AYUDA, TEXTO_INICIO, formatear
-from .inspector import es_sitio_oficial, revisar_pagina
-from .reputation import (
-    MAX_URLS_VT,
-    TRADUCCION_AMENAZAS,
-    consultar_safe_browsing,
-    consultar_virustotal,
-)
+from .servicio import analizar_completo, preparar
 
 log = logging.getLogger(__name__)
-
-MAX_PAGINAS = 2           # páginas que se revisan por mensaje
-MAX_REVISIONES_HORA = 15  # revisiones por persona cada hora
-REVISIONES_A_LA_VEZ = 3   # visitas simultáneas en todo el bot
-
-
-async def _enriquecer(resultado, cfg: Config, cliente: httpx.AsyncClient) -> None:
-    """Suma la opinión de Safe Browsing y VirusTotal (si hay claves configuradas)."""
-    urls = [u.url for u in resultado.urls]
-    if not urls:
-        return
-
-    for url, tipos in (await consultar_safe_browsing(cliente, cfg.safe_browsing_key, urls)).items():
-        nombres = ", ".join(TRADUCCION_AMENAZAS.get(t, t) for t in tipos)
-        resultado.agregar_extra(8, f"Google Safe Browsing lo marca como peligroso ({nombres})")
-
-    for url in urls[:MAX_URLS_VT]:
-        veredicto = await consultar_virustotal(cliente, cfg.virustotal_key, url)
-        if veredicto is None:
-            continue
-        malicioso, sospechoso = veredicto
-        if malicioso >= 3:
-            resultado.agregar_extra(6, f"VirusTotal: {malicioso} motores de seguridad lo marcan como malicioso")
-        elif malicioso + sospechoso >= 1:
-            resultado.agregar_extra(2, f"VirusTotal: {malicioso + sospechoso} motor(es) lo marcan como sospechoso")
-
-
-async def _inspeccionar(resultado, user_id: int, context: ContextTypes.DEFAULT_TYPE) -> None:
-    """El bot entra a las páginas por la persona y suma lo que encuentre."""
-    bd = context.application.bot_data
-    candidatas = [u for u in resultado.urls if u.puntaje < 10 and not es_sitio_oficial(u.host)][:MAX_PAGINAS]
-    if not candidatas:
-        return
-    if not bd["limitador_paginas"].permitir(user_id):
-        resultado.agregar_extra(0, "No revisé la página porque pediste muchas revisiones en la última hora")
-        return
-    async with bd["semaforo"]:
-        for u in candidatas:
-            try:
-                insp, hallazgos = await revisar_pagina(u.url, bd["lista_negra"], bd["http"])
-            except Exception:  # una página rara nunca debe tumbar la respuesta
-                log.exception("Falló la revisión de una página")
-                continue
-            if insp.entro:
-                resultado.paginas_revisadas += 1
-            if insp.entro and insp.url_final and insp.url_final not in resultado.destinos:
-                host_final = (urlparse(insp.url_final).hostname or "").lower()
-                if host_final and _dominio_base(host_final) != _dominio_base(u.host):
-                    resultado.destinos.append(insp.url_final)  # el enlace llevaba a otro sitio
-            for puntos, motivo in hallazgos:
-                resultado.agregar_extra(puntos, motivo)
 
 
 async def _inicio(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -99,18 +39,11 @@ async def _ayuda(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def _texto(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.message
     texto = msg.text or msg.caption or ""
-    cfg: Config = context.application.bot_data["cfg"]
-    lista_negra: set[str] = context.application.bot_data["lista_negra"]
-    cliente: httpx.AsyncClient = context.application.bot_data["http"]
-
-    resultado = analizar_mensaje(texto, lista_negra)
-    if resultado.urls:
-        try:
-            await msg.chat.send_action("typing")
-        except Exception:
-            pass
-        await _inspeccionar(resultado, msg.from_user.id, context)
-    await _enriquecer(resultado, cfg, cliente)
+    try:
+        await msg.chat.send_action("typing")
+    except Exception:
+        pass
+    resultado = await analizar_completo(texto, context.application.bot_data, msg.from_user.id, "telegram")
     await msg.reply_text(
         formatear(resultado),
         parse_mode=ParseMode.HTML,
@@ -230,27 +163,12 @@ async def _agregar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     )
 
 
-async def _al_iniciar(app: Application) -> None:
-    app.bot_data["http"] = httpx.AsyncClient(timeout=8.0)
-    app.bot_data["semaforo"] = asyncio.Semaphore(REVISIONES_A_LA_VEZ)
-
-
-async def _al_cerrar(app: Application) -> None:
-    await app.bot_data["http"].aclose()
-
-
 def crear_aplicacion(cfg: Config) -> Application:
-    app = (
-        Application.builder()
-        .token(cfg.telegram_token)
-        .post_init(_al_iniciar)
-        .post_shutdown(_al_cerrar)
-        .build()
-    )
-    app.bot_data["cfg"] = cfg
-    app.bot_data["lista_negra"] = cargar_lista(cfg.ruta_lista_negra)
-    app.bot_data["limitador"] = Limitador()
-    app.bot_data["limitador_paginas"] = Limitador(maximo=MAX_REVISIONES_HORA)
+    constructor = Application.builder().token(cfg.telegram_token)
+    if cfg.webhook_url:
+        constructor = constructor.updater(None)  # en la nube, los mensajes llegan por el panel web
+    app = constructor.build()
+    preparar(app.bot_data, cfg)
 
     privado = filters.ChatType.PRIVATE
     app.add_handler(CommandHandler("start", _inicio, filters=privado))

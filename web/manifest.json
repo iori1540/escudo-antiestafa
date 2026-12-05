@@ -1,0 +1,11 @@
+{
+  "name": "Escudo Antiestafa",
+  "short_name": "Escudo",
+  "description": "Revisa mensajes y enlaces sospechosos antes de hacer clic.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1419",
+  "theme_color": "#0f1419",
+  "lang": "es",
+  "icons": [{ "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

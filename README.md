@@ -180,3 +180,42 @@ Los sitios oficiales de la lista de marcas no reciben reglas de contenido.
 
 **Límites:** hay estafas que muestran una página limpia a los robots (cloaking) o que
 cargan todo con JavaScript. Un resultado sin señales nunca es una garantía.
+
+
+---
+
+# Panel web en vivo
+
+El mismo servidor del bot sirve un **panel web** que funciona en cualquier celular, tablet o computador.
+
+- En la nube: abre la dirección de tu servicio en Render, por ejemplo `https://escudo-antiestafa.onrender.com`.
+- En tu PC: `python main.py` y abre http://localhost:8080.
+
+**Qué tiene:**
+- Caja para pegar un mensaje o enlace y ver el resultado (el servidor entra a la página por ti).
+- Contadores en vivo: revisiones, peligrosos, sospechosos, sin señales y páginas visitadas.
+- Gráfico de las últimas 12 horas, señales más frecuentes y un registro en vivo (Server-Sent Events).
+- Se puede "instalar" en el celular: menú del navegador → **Agregar a la pantalla de inicio**.
+
+**Privacidad:** las estadísticas son anónimas y viven en memoria (se reinician con el servidor).
+El registro en vivo solo muestra la hora, el nivel, el puntaje y de dónde vino (Telegram o web).
+Nunca muestra el texto ni los enlaces de nadie. Las «señales más frecuentes» se limpian para
+quitar nombres de sitios.
+
+**Límites contra abuso:** 30 consultas por hora por dirección IP en el panel, 300 por hora en total,
+mensajes de hasta 2000 caracteres y máximo 100 personas mirando en vivo.
+
+**Cuidado al probar en tu PC con el mismo token de la nube:** al arrancar en tu PC el bot borra el
+webhook de Render y la nube deja de recibir mensajes de Telegram. Para volver, reinicia el servicio
+en Render (**Manual Deploy → Deploy latest commit**). Lo más cómodo es probar con otro bot de prueba
+o probar directamente en Render.
+
+## Estructura
+
+| Archivo | Para qué sirve |
+|---|---|
+| `main.py` | Arranca bot + panel en un solo proceso |
+| `app/web.py` | Rutas del panel: `/`, `/api/analizar`, `/api/stats`, `/api/eventos`, `/telegram/...` |
+| `app/servicio.py` | Flujo único que usan el bot y el panel |
+| `app/estadisticas.py` | Contadores anónimos y eventos en tiempo real |
+| `web/` | Página, estilos y script del panel |
