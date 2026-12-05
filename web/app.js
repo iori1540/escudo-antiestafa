@@ -29,14 +29,18 @@
 
   const PASOS = ["Entrando desde el servidor, tú no la abres", "Siguiendo redirecciones…",
     "Buscando formularios de contraseña…", "Revisando antigüedad del dominio…", "Comparando con marcas conocidas…"];
-  let relojEscaneo = null;
+  let relojEscaneo = null, inicioEscaneo = 0, finEscaneo = null;
   function iniciarEscaneo() {
+    clearTimeout(finEscaneo); inicioEscaneo = Date.now();
     let i = 0; $("escaneo-paso").textContent = PASOS[0]; $("escaneo-titulo").textContent = "Analizando la página…";
     $("escaneo").classList.add("activo");
     clearInterval(relojEscaneo);
     relojEscaneo = setInterval(() => { i = (i + 1) % PASOS.length; $("escaneo-paso").textContent = PASOS[i]; }, 1800);
   }
   function detenerEscaneo() {
+    finEscaneo = setTimeout(terminarEscaneo, Math.max(0, 2500 - (Date.now() - inicioEscaneo)));
+  }
+  function terminarEscaneo() {
     clearInterval(relojEscaneo); $("escaneo").classList.remove("activo");
     $("escaneo-titulo").textContent = "Escáner listo";
     $("escaneo-paso").textContent = "Pega un mensaje o enlace y pulsa Revisar";

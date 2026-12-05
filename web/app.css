@@ -137,3 +137,7 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .escaneo.activo .pagina-sim { border-color: var(--acento); }
 .escaneo.activo .rayo { animation-duration: 1.2s; opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .rayo { animation: none; top: 40px; } }
+
+/* solo anima al revisar */
+.escaneo .rayo { animation: none; opacity: 0; top: 40px; }
+.escaneo.activo .rayo { animation: barrido 1.2s ease-in-out infinite; opacity: 1; }
