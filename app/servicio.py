@@ -79,6 +79,11 @@ async def inspeccionar_paginas(resultado, usuario, bd: dict) -> None:
                 continue
             if insp.entro:
                 resultado.paginas_revisadas += 1
+                try:
+                    from .inspector import crear_ficha
+                    resultado.fichas.append(crear_ficha(insp, hallazgos))
+                except Exception:  # la ficha es un extra: nunca debe tumbar la respuesta
+                    log.exception("No pude armar la ficha de la pagina")
             if insp.entro and insp.url_final and insp.url_final not in resultado.destinos:
                 host_final = (urlparse(insp.url_final).hostname or "").lower()
                 if host_final and _dominio_base(host_final) != _dominio_base(u.host):
@@ -106,4 +111,5 @@ def a_json(resultado) -> dict:
         "enlaces": [ocultar_enlace(u.url) for u in resultado.urls[:5]],
         "destinos": [ocultar_enlace(d) for d in resultado.destinos[:3]],
         "paginas_revisadas": resultado.paginas_revisadas,
+        "fichas": resultado.fichas[:2],
     }

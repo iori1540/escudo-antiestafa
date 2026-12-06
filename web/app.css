@@ -149,3 +149,8 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .enc-hist { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .chico-btn { min-height: 34px; padding: 4px 14px; font-size: .85rem; }
 .feed .texto-h { flex: 1 1 220px; word-break: break-all; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+
+.ficha { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 6px 0; }
+.ficha dt { color: var(--suave); font-size: .9rem; }
+.ficha dd { margin: 0; font-weight: 600; word-break: break-word; }
+@media (max-width: 520px) { .ficha { grid-template-columns: 1fr; gap: 0; } .ficha dd { margin-bottom: 8px; } }

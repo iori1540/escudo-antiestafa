@@ -55,6 +55,8 @@ class Inspeccion:
     bloqueada: str = ""          # "interna", "noresuelve" u "otro" si no se visitó
     tipo_contenido: str = ""
     descarga: str = ""           # "apk" u otro tipo si la URL es una descarga
+    archivo: str = ""
+    tamano: int = 0
     titulo: str = ""
     texto: str = ""
     campos: list[dict] = field(default_factory=list)
@@ -164,6 +166,11 @@ async def destino_permitido(url: str, resolver=_ips_del_host) -> str:
 async def _leer(r: httpx.Response, insp: Inspeccion) -> None:
     tipo = r.headers.get("content-type", "").split(";")[0].strip().lower()
     insp.tipo_contenido = tipo
+    disp_orig = r.headers.get("content-disposition", "")
+    if "filename" in disp_orig.lower() and "=" in disp_orig:
+        insp.archivo = disp_orig.split("=", 1)[1].strip().strip(chr(34)).split(";")[0][:80]
+    largo = r.headers.get("content-length", "")
+    insp.tamano = int(largo) if largo.isdigit() else 0
     disp = r.headers.get("content-disposition", "").lower()
     es_apk = tipo == "application/vnd.android.package-archive" or ".apk" in disp
     es_descarga = (
@@ -404,3 +411,85 @@ async def revisar_pagina(
         if edad:
             hallazgos.append(edad)
     return insp, hallazgos
+
+
+# ------------------------------------------------------------ ficha de la pagina
+
+_TIPOS_CONTENIDO = {
+    "text/html": "P\u00e1gina web (HTML)",
+    "application/xhtml+xml": "P\u00e1gina web (HTML)",
+    "application/vnd.android.package-archive": "App de Android (.apk)",
+    "application/zip": "Archivo comprimido (.zip)",
+    "application/x-zip-compressed": "Archivo comprimido (.zip)",
+    "application/x-rar-compressed": "Archivo comprimido (.rar)",
+    "application/x-7z-compressed": "Archivo comprimido (.7z)",
+    "application/x-msdownload": "Programa de Windows (.exe)",
+    "application/x-msdos-program": "Programa de Windows (.exe)",
+    "application/vnd.microsoft.portable-executable": "Programa de Windows (.exe)",
+    "application/pdf": "Documento PDF",
+    "application/octet-stream": "Archivo binario descargable",
+    "application/json": "Datos (JSON)",
+}
+_EXT_PROGRAMA = ("exe", "msi", "scr", "bat", "cmd", "vbs", "ps1", "jar")
+_NOTA_FICHA = ("Es una estimaci\u00f3n por se\u00f1ales, no un an\u00e1lisis de antivirus: no descargo ni ejecuto "
+               "archivos, as\u00ed que no puedo decir la familia exacta del malware.")
+
+
+def _tamano_legible(n: int) -> str:
+    if n <= 0:
+        return ""
+    if n < 1024 * 1024:
+        return f"{n / 1024:.0f} KB"
+    return f"{n / 1024 / 1024:.1f} MB"
+
+
+def crear_ficha(insp: Inspeccion, hallazgos: list[tuple[int, str]]) -> dict:
+    """Resumen de lo que hay detras del enlace: tipo de contenido, archivo y amenaza probable."""
+    tipo = insp.tipo_contenido
+    if tipo in _TIPOS_CONTENIDO:
+        contenido = _TIPOS_CONTENIDO[tipo]
+    elif tipo.startswith("image/"):
+        contenido = "Imagen"
+    elif tipo.startswith("text/"):
+        contenido = "Texto (" + tipo + ")"
+    elif tipo:
+        contenido = tipo
+    else:
+        contenido = "No pude determinarlo"
+
+    archivo = insp.archivo
+    if not archivo and insp.descarga:
+        ultimo = urlparse(insp.url_final).path.rsplit("/", 1)[-1]
+        if "." in ultimo:
+            archivo = ultimo[:80]
+    ext = archivo.lower().rsplit(".", 1)[-1] if "." in archivo else ""
+    peso = _tamano_legible(insp.tamano)
+    if archivo and peso:
+        archivo += " (" + peso + ")"
+
+    motivos = " ".join(m for _, m in hallazgos).lower()
+    host = _host(insp.url_final)
+    if insp.descarga == "apk" or ext == "apk":
+        amenaza = ("App de Android falsa (.apk). Suelen ser troyanos bancarios o esp\u00edas que piden "
+                   "permisos para leer tus SMS y robar claves y c\u00f3digos.")
+    elif ext in _EXT_PROGRAMA or "msdownload" in tipo or "msdos-program" in tipo:
+        amenaza = "Programa ejecutable para Windows: posible troyano, ladr\u00f3n de claves o ransomware."
+    elif insp.descarga and (ext in ("zip", "rar", "7z") or "zip" in tipo or "rar" in tipo or "7z" in tipo):
+        amenaza = "Archivo comprimido: puede esconder un programa malicioso dentro."
+    elif insp.descarga:
+        amenaza = "Archivo desconocido que se descarga solo al abrir el enlace: no lo abras."
+    elif es_sitio_oficial(host):
+        amenaza = "Sitio oficial reconocido: no se aplicaron las reglas de contenido."
+    elif "se presenta como" in motivos:
+        amenaza = "Phishing: la p\u00e1gina imita a una marca para robar claves, tarjetas o c\u00f3digos."
+    elif "pide datos sensibles" in motivos or "pide una contrase" in motivos:
+        amenaza = "Posible phishing: la p\u00e1gina pide datos sensibles."
+    elif "elementos ocultos" in motivos:
+        amenaza = "P\u00e1gina trampa: carga otros sitios ocultos sin que los veas."
+    elif "redirige autom" in motivos:
+        amenaza = "Redirecci\u00f3n autom\u00e1tica a otro sitio: puede llevarte a una p\u00e1gina falsa."
+    else:
+        amenaza = "No encontr\u00e9 se\u00f1ales de malware ni de robo de datos en lo que pude ver."
+
+    return {"sitio": ocultar_enlace(host), "contenido": contenido, "archivo": archivo,
+            "amenaza": amenaza, "nota": _NOTA_FICHA}

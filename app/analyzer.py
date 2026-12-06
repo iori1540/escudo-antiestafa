@@ -53,6 +53,7 @@ class Resultado:
     puntaje_extra: int = 0
     hallazgos_extra: list[str] = field(default_factory=list)
     paginas_revisadas: int = 0                       # páginas a las que entró el bot
+    fichas: list[dict] = field(default_factory=list)  # ficha de cada pagina revisada
     destinos: list[str] = field(default_factory=list)  # destinos finales tras redirecciones
 
     @property
@@ -199,7 +200,7 @@ def analizar_url(url: str, lista_negra: set[str] | None = None) -> UrlAnalizada:
     # Protocolo y largo
     if con_esquema and esquema == "http":
         r.agregar(1, "No usa HTTPS (conexión sin cifrar)")
-    if len(url) > 120:
+    if len(url) > 120 and not any(_es_oficial(host, ofs) for ofs in R.MARCAS.values()):
         r.agregar(1, "Enlace muy largo")
 
     # Archivos peligrosos

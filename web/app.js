@@ -68,6 +68,20 @@
     }
   }
 
+  function llenarFicha(fichas) {
+    const dl = $("res-ficha"); dl.replaceChildren();
+    fichas.forEach((f) => {
+      [["Sitio", f.sitio], ["Tipo de contenido", f.contenido], ["Archivo", f.archivo], ["Tipo de amenaza probable", f.amenaza]].forEach((par) => {
+        if (!par[1]) return;
+        const dt = document.createElement("dt"); dt.textContent = par[0];
+        const dd = document.createElement("dd"); dd.textContent = par[1];
+        dl.append(dt, dd);
+      });
+    });
+    $("res-ficha-nota").textContent = fichas.length ? fichas[0].nota : "";
+    $("res-ficha-caja").hidden = fichas.length === 0;
+  }
+
   function mostrar(d) {
     const nivel = d.nivel;
     const ins = $("res-nivel"); ins.textContent = NIVELES[nivel] || nivel; ins.className = "insignia " + nivel;
@@ -80,6 +94,7 @@
     motivos.forEach((m) => { const li = document.createElement("li"); li.textContent = m; ul.appendChild(li); });
     llenarLista("res-enlaces", "res-enlaces-caja", d.enlaces);
     llenarLista("res-destino", "res-destino-caja", d.destinos);
+    llenarFicha(d.fichas || []);
     const c = $("res-consejo"); c.textContent = CONSEJOS[nivel] || ""; c.hidden = !CONSEJOS[nivel];
     $("resultado").hidden = false;
     $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });

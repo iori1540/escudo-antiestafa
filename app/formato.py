@@ -76,6 +76,14 @@ def formatear(resultado: Resultado, usar_html: bool = True) -> str:
     for d in resultado.destinos[:3]:
         lineas.append(f"Destino final: <code>{html.escape(ocultar_enlace(d))}</code>")
 
+    for ficha in resultado.fichas[:2]:
+        lineas.append("\n<b>Qu\u00e9 encontr\u00e9 en la p\u00e1gina:</b>")
+        lineas.append("\u2022 Tipo de contenido: " + html.escape(ficha["contenido"]))
+        if ficha.get("archivo"):
+            lineas.append("\u2022 Archivo: " + html.escape(ficha["archivo"]))
+        lineas.append("\u2022 Tipo de amenaza probable: " + html.escape(ficha["amenaza"]))
+        lineas.append("<i>" + html.escape(ficha["nota"]) + "</i>")
+
     if resultado.nivel in (NIVEL_PELIGROSO, NIVEL_SOSPECHOSO):
         lineas.append(_CONSEJOS)
 
@@ -86,6 +94,6 @@ def formatear(resultado: Resultado, usar_html: bool = True) -> str:
 
 
 def _a_texto_plano(texto: str) -> str:
-    for etiqueta in ("<b>", "</b>", "<code>", "</code>"):
+    for etiqueta in ("<b>", "</b>", "<code>", "</code>", "<i>", "</i>"):
         texto = texto.replace(etiqueta, "")
     return html.unescape(texto)

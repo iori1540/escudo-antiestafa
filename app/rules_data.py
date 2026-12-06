@@ -46,7 +46,7 @@ MARCAS = {
     "facebook": ["facebook.com", "fb.com", "fb.me"],
     "netflix": ["netflix.com"],
     "movistar": ["movistar.com.pe"],
-    "claro": ["claro.com.pe"],
+    "claro": ["claro.com.pe", "claromusica.com", "clarovideo.com"],
 }
 
 # Cualquier dominio que termine en estos sufijos se considera oficial del Estado.
