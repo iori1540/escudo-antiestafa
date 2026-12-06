@@ -57,7 +57,7 @@ class ErrorIA(Exception):
 
 
 def clave() -> str:
-    return os.getenv("GEMINI_API_KEY", "").strip()
+    return re.sub(r"[^\x21-\x7e]", "", os.getenv("GEMINI_API_KEY", ""))
 
 
 def modelo() -> str:
@@ -129,11 +129,17 @@ async def analizar_imagen(cliente: httpx.AsyncClient, b64: str) -> dict:
         "generationConfig": {"responseMimeType": "application/json", "temperature": 0.1,
                              "maxOutputTokens": 2048},
     }
-    try:
-        r = await cliente.post(URL_API.format(modelo=modelo()), json=cuerpo,
-                               headers={"x-goog-api-key": api}, timeout=45.0)
-    except httpx.HTTPError:
-        raise ErrorIA("No pude comunicarme con la IA. Int\u00e9ntalo en un rato.")
+    r = None
+    for intento in (1, 2):
+        try:
+            r = await cliente.post(URL_API.format(modelo=modelo()), json=cuerpo,
+                                   headers={"x-goog-api-key": api},
+                                   timeout=httpx.Timeout(50.0, connect=10.0))
+            break
+        except httpx.HTTPError as e:
+            log.warning("Gemini: fallo de comunicacion (%s)", type(e).__name__)
+            if intento == 2 or isinstance(e, httpx.TimeoutException):
+                raise ErrorIA("No pude comunicarme con la IA (" + type(e).__name__ + "). Int\u00e9ntalo en un rato.")
     if r.status_code == 429:
         raise ErrorIA("La IA lleg\u00f3 a su l\u00edmite gratuito por ahora. Int\u00e9ntalo m\u00e1s tarde.", 429)
     if r.status_code in (400, 401, 403, 404):
