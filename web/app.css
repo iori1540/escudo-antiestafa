@@ -160,3 +160,25 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .feed li.clic:focus-visible { box-shadow: 0 0 0 2px var(--acento); }
 .feed .ver { color: var(--acento); font-size: .8rem; font-weight: 600; white-space: nowrap; }
 #resultado { scroll-margin-top: 90px; }
+
+.captura { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 18px; padding: 16px;
+  border: 2px dashed var(--borde); border-radius: var(--radio); background: var(--panel); cursor: pointer;
+  transition: border-color .15s, background .15s; }
+.captura:hover, .captura:focus-visible, .captura.sobre { border-color: var(--acento); background: var(--panel-2); outline: none; }
+.captura.leyendo { cursor: progress; border-style: solid; border-color: var(--acento); }
+.cap-icono { width: 44px; height: 44px; flex: none; color: var(--acento); }
+.cap-texto { display: grid; gap: 2px; flex: 1 1 240px; }
+.cap-texto strong { font-size: 1.02rem; }
+.cap-texto span { color: var(--suave); font-size: .9rem; }
+#cap-vista { max-height: 84px; max-width: 120px; border-radius: 8px; border: 1px solid var(--borde); object-fit: cover; }
+#cap-estado { margin: 8px 2px 0; }
+.cap-error { color: var(--peligro); font-weight: 600; }
+
+.ia { margin-top: 10px; }
+.ia-fila { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ia-res { margin-top: 12px; padding: 14px; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--panel); }
+.ia-cab { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.insignia.SEGURO { background: var(--calma); }
+.insignia.NO_CLARO { background: var(--neutro); }
+.ia-res ul { margin: 6px 0 10px; padding-left: 20px; }
+.ia-enl li { font-family: ui-monospace, Consolas, monospace; word-break: break-all; }

@@ -36,10 +36,14 @@ IA_POR_IP_HORA = 6
 IA_GLOBAL_DIA = 100
 LIMITE_GLOBAL_HORA = 300   # tope para todo el panel, por si alguien falsea su IP
 
+_OCR = ("https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/ "
+        "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/ "
+        "https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa@1.0.0/")
 _CABECERAS = {
     "Content-Security-Policy": (
-        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; "
-        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; "
+        "script-src 'self' 'wasm-unsafe-eval' " + _OCR + "; worker-src 'self' blob:; " +
+        "connect-src 'self' " + _OCR + "; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",

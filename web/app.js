@@ -275,3 +275,133 @@
     revisar.click();
   });
 })();
+
+(function () {
+  const BASE = "https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/";
+  const CORE = "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/";
+  const LANG = "https://cdn.jsdelivr.net/npm/@tesseract.js-data/spa@1.0.0/4.0.0_best_int";
+  const zona = document.getElementById("captura"), entrada = document.getElementById("archivo");
+  const estado = document.getElementById("cap-estado"), vista = document.getElementById("cap-vista");
+  const caja = document.getElementById("texto"), revisar = document.getElementById("revisar");
+  let trabajador = null, ocupado = false, urlVista = "";
+
+  function decir(t, esError) {
+    estado.textContent = t; estado.hidden = !t;
+    estado.className = "chico" + (esError ? " cap-error" : "");
+  }
+  function cargarScript(src) {
+    return new Promise((ok, fallo) => {
+      if (window.Tesseract) return ok();
+      const s = document.createElement("script"); s.src = src; s.onload = ok;
+      s.onerror = () => fallo(new Error("script")); document.head.appendChild(s);
+    });
+  }
+  async function obtenerTrabajador() {
+    if (trabajador) return trabajador;
+    decir("Preparando el lector de texto (la primera vez descarga unos MB)\u2026");
+    await cargarScript(BASE + "tesseract.min.js");
+    trabajador = await window.Tesseract.createWorker("spa", 1, {
+      workerPath: BASE + "worker.min.js", corePath: CORE, langPath: LANG,
+      logger: (m) => { if (m.status === "recognizing text") decir("Leyendo la captura\u2026 " + Math.round(m.progress * 100) + " %"); },
+    });
+    return trabajador;
+  }
+  function prepararImagen(img) {
+    const esc = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * esc); c.height = Math.round(img.naturalHeight * esc);
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data; let suma = 0, n = 0;
+    for (let i = 0; i < p.length; i += 16) { suma += 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; n++; }
+    if (suma / n < 110) {  // capturas con tema oscuro: se invierten para que el lector las entienda mejor
+      for (let i = 0; i < p.length; i += 4) { p[i] = 255 - p[i]; p[i + 1] = 255 - p[i + 1]; p[i + 2] = 255 - p[i + 2]; }
+      g.putImageData(d, 0, 0);
+    }
+    return c;
+  }
+  async function procesar(archivo) {
+    if (ocupado) return;
+    if (!archivo || !archivo.type.startsWith("image/")) { decir("Elige una imagen (JPG, PNG o WebP).", true); return; }
+    if (archivo.size > 12 * 1024 * 1024) { decir("La imagen pesa demasiado (m\u00e1ximo 12 MB).", true); return; }
+    ocupado = true; zona.classList.add("leyendo");
+    try {
+      if (urlVista) URL.revokeObjectURL(urlVista);
+      urlVista = URL.createObjectURL(archivo); vista.src = urlVista; vista.hidden = false;
+      const img = new Image(); img.src = urlVista; await img.decode();
+      window.dispatchEvent(new CustomEvent("captura", { detail: img }));
+      const lector = await obtenerTrabajador();
+      decir("Leyendo la captura\u2026");
+      const r = await lector.recognize(prepararImagen(img));
+      const texto = (r.data.text || "").replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 2000);
+      if (texto.length < 3) { decir("No encontr\u00e9 texto en la imagen. Prueba con una captura m\u00e1s n\u00edtida.", true); return; }
+      caja.value = texto; caja.dispatchEvent(new Event("input"));
+      decir("Le\u00ed " + texto.length + " caracteres. Revisa que los enlaces se hayan le\u00eddo bien; puedes corregirlos en la caja.");
+      revisar.click();
+    } catch (e) {
+      decir("No pude leer la captura. Revisa tu conexi\u00f3n e int\u00e9ntalo de nuevo, o escribe el texto a mano.", true);
+    } finally { ocupado = false; zona.classList.remove("leyendo"); }
+  }
+  zona.addEventListener("click", () => { if (!ocupado) entrada.click(); });
+  zona.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!ocupado) entrada.click(); }
+  });
+  entrada.addEventListener("click", (e) => e.stopPropagation());
+  entrada.addEventListener("change", () => { const f = entrada.files[0]; entrada.value = ""; procesar(f); });
+  ["dragenter", "dragover"].forEach((t) => zona.addEventListener(t, (e) => { e.preventDefault(); zona.classList.add("sobre"); }));
+  ["dragleave", "drop"].forEach((t) => zona.addEventListener(t, (e) => { e.preventDefault(); zona.classList.remove("sobre"); }));
+  zona.addEventListener("drop", (e) => procesar(e.dataTransfer.files[0]));
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => e.preventDefault());
+  document.addEventListener("paste", (e) => {
+    const f = Array.from((e.clipboardData && e.clipboardData.files) || []).find((x) => x.type.startsWith("image/"));
+    if (f) { e.preventDefault(); procesar(f); }
+  });
+})();
+
+(function () {
+  const caja = document.getElementById("ia"), btn = document.getElementById("ia-btn");
+  const res = document.getElementById("ia-res"), estado = document.getElementById("cap-estado");
+  const texto = document.getElementById("texto"), revisar = document.getElementById("revisar");
+  const botonEnl = document.getElementById("ia-revisar");
+  const ETIQ = { SEGURO: "Parece leg\u00edtimo", SOSPECHOSO: "Sospechoso", PELIGROSO: "Peligroso", NO_CLARO: "No se puede saber" };
+  let b64 = "", enlaces = [], ocupado = false;
+
+  function apagar(s) { return s.replace(/https?:\/\//gi, (m) => m.replace("tt", "xx")).replace(/\./g, "[.]"); }
+  function decir(t, esError) { estado.textContent = t; estado.hidden = !t; estado.className = "chico" + (esError ? " cap-error" : ""); }
+  function lista(id, items, apagado) {
+    const ul = document.getElementById(id); ul.replaceChildren();
+    items.forEach((x) => { const li = document.createElement("li"); li.textContent = apagado ? apagar(x) : x; ul.appendChild(li); });
+  }
+
+  window.addEventListener("captura", (e) => {
+    const img = e.detail, esc = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.naturalWidth * esc); c.height = Math.round(img.naturalHeight * esc);
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    b64 = c.toDataURL("image/jpeg", 0.82).split(",")[1];
+    res.hidden = true; caja.hidden = false; btn.disabled = false;
+  });
+
+  btn.addEventListener("click", async () => {
+    if (ocupado || !b64) return;
+    ocupado = true; btn.disabled = true; btn.textContent = "Analizando\u2026"; res.hidden = true;
+    try {
+      const r = await fetch("/api/imagen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagen: b64 }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { decir(d.error || "No pude analizar la imagen con IA.", true); return; }
+      const v = document.getElementById("ia-ver"); v.textContent = ETIQ[d.veredicto] || d.veredicto; v.className = "insignia " + d.veredicto;
+      document.getElementById("ia-resumen").textContent = d.resumen || "";
+      lista("ia-motivos", d.motivos || [], false);
+      const todo = (d.enlaces || []).concat(d.telefonos || []);
+      lista("ia-enl", todo, true); document.getElementById("ia-enl-t").hidden = !todo.length;
+      enlaces = d.enlaces || []; botonEnl.hidden = !enlaces.length;
+      res.hidden = false; decir("");
+    } catch (e) {
+      decir("No pude comunicarme con el servidor. Revisa tu conexi\u00f3n.", true);
+    } finally { ocupado = false; btn.disabled = false; btn.textContent = "Analizar con IA"; }
+  });
+
+  botonEnl.addEventListener("click", () => {
+    texto.value = enlaces.join("\n"); texto.dispatchEvent(new Event("input")); revisar.click();
+  });
+})();

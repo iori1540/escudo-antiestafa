@@ -40,6 +40,33 @@
         <span id="contador" class="chico">0 / 2000</span>
       </div>
 
+      <div id="captura" class="captura" tabindex="0" role="button" aria-label="Analizar una captura de pantalla">
+        <input id="archivo" type="file" accept="image/*" hidden>
+        <svg class="cap-icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="M21 16l-5-5-8 8"></path>
+        </svg>
+        <div class="cap-texto">
+          <strong>Analizar una captura de pantalla</strong>
+          <span>Arrastra la imagen aqu&iacute;, haz clic para elegirla o p&eacute;gala con Ctrl + V. El texto se lee en tu dispositivo: la imagen no sale de tu dispositivo, salvo que pulses &laquo;Analizar con IA&raquo;.</span>
+        </div>
+        <img id="cap-vista" alt="Vista previa de la captura" hidden>
+      </div>
+      <p id="cap-estado" class="chico" role="status" aria-live="polite" hidden></p>
+      <div id="ia" class="ia" hidden>
+        <div class="ia-fila">
+          <button id="ia-btn" class="secundario" type="button">Analizar con IA</button>
+          <span class="chico">Env&iacute;a esta imagen a un servicio de IA (Google Gemini) para que opine si es una estafa. Solo se env&iacute;a si pulsas el bot&oacute;n.</span>
+        </div>
+        <div id="ia-res" class="ia-res" hidden aria-live="polite">
+          <div class="ia-cab"><span id="ia-ver" class="insignia"></span><strong id="ia-resumen"></strong></div>
+          <ul id="ia-motivos"></ul>
+          <p id="ia-enl-t" class="chico" hidden>Enlaces o tel&eacute;fonos que vio la IA:</p>
+          <ul id="ia-enl" class="ia-enl"></ul>
+          <button id="ia-revisar" class="secundario" type="button" hidden>Revisar los enlaces que vio</button>
+          <p class="chico">Es una opini&oacute;n de una IA, no una garant&iacute;a. Ante la duda, no entres al enlace ni compartas c&oacute;digos.</p>
+        </div>
+      </div>
+
       <div id="escaneo" class="escaneo" role="status" aria-live="polite">
         <div class="pagina-sim" aria-hidden="true">
           <div class="barra-sim"><i></i><i></i><i></i><b></b></div>

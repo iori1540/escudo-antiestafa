@@ -15,3 +15,5 @@ services:
         sync: false
       - key: CANAL_ALERTAS
         sync: false
+      - key: GEMINI_API_KEY
+        sync: false

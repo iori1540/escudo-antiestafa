@@ -469,7 +469,9 @@ def crear_ficha(insp: Inspeccion, hallazgos: list[tuple[int, str]]) -> dict:
 
     motivos = " ".join(m for _, m in hallazgos).lower()
     host = _host(insp.url_final)
-    if insp.descarga == "apk" or ext == "apk":
+    if insp.estado is None or insp.estado >= 400:
+        amenaza = "No pude ver el contenido de la p\u00e1gina (est\u00e1 ca\u00edda o bloquea a los robots), as\u00ed que no puedo evaluarla."
+    elif insp.descarga == "apk" or ext == "apk":
         amenaza = ("App de Android falsa (.apk). Suelen ser troyanos bancarios o esp\u00edas que piden "
                    "permisos para leer tus SMS y robar claves y c\u00f3digos.")
     elif ext in _EXT_PROGRAMA or "msdownload" in tipo or "msdos-program" in tipo:
