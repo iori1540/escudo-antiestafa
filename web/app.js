@@ -253,3 +253,25 @@
   document.getElementById("borrar-hist").addEventListener("click", () => { escribir([]); pintar(); });
   pintar();
 })();
+
+(function () {
+  const b = document.getElementById("pegar"), caja = document.getElementById("texto");
+  const error = document.getElementById("error");
+  function aviso(msg) { error.textContent = msg; error.hidden = false; caja.focus(); }
+  b.addEventListener("click", async () => {
+    const revisar = document.getElementById("revisar");
+    if (revisar.disabled) return;
+    error.hidden = true;
+    let texto = "";
+    try {
+      texto = (await navigator.clipboard.readText()) || "";
+    } catch (e) {
+      aviso("No pude leer el portapapeles. Permite el acceso cuando el navegador lo pida, o pega el texto con Ctrl + V.");
+      return;
+    }
+    texto = texto.trim().slice(0, 2000);
+    if (!texto) { aviso("El portapapeles est\u00e1 vac\u00edo. Copia primero el mensaje o el enlace."); return; }
+    caja.value = texto; caja.dispatchEvent(new Event("input"));
+    revisar.click();
+  });
+})();
