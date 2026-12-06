@@ -364,7 +364,7 @@
   const texto = document.getElementById("texto"), revisar = document.getElementById("revisar");
   const botonEnl = document.getElementById("ia-revisar");
   const ETIQ = { SEGURO: "Parece leg\u00edtimo", SOSPECHOSO: "Sospechoso", PELIGROSO: "Peligroso", NO_CLARO: "No se puede saber" };
-  let b64 = "", enlaces = [], ocupado = false;
+  let b64 = "", enlaces = [], ocupado = false, gen = 0;
 
   function apagar(s) { return s.replace(/https?:\/\//gi, (m) => m.replace("tt", "xx")).replace(/\./g, "[.]"); }
   function decir(t, esError) { estado.textContent = t; estado.hidden = !t; estado.className = "chico" + (esError ? " cap-error" : ""); }
@@ -384,10 +384,12 @@
 
   btn.addEventListener("click", async () => {
     if (ocupado || !b64) return;
+    const miGen = gen;
     ocupado = true; btn.disabled = true; btn.textContent = "Analizando\u2026"; res.hidden = true;
     try {
       const r = await fetch("/api/imagen", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ imagen: b64 }) });
       const d = await r.json().catch(() => ({}));
+      if (miGen !== gen) return;
       if (!r.ok) { decir(d.error || "No pude analizar la imagen con IA.", true); return; }
       const v = document.getElementById("ia-ver"); v.textContent = ETIQ[d.veredicto] || d.veredicto; v.className = "insignia " + d.veredicto;
       document.getElementById("ia-resumen").textContent = d.resumen || "";
@@ -399,6 +401,15 @@
     } catch (e) {
       decir("No pude comunicarme con el servidor. Revisa tu conexi\u00f3n.", true);
     } finally { ocupado = false; btn.disabled = false; btn.textContent = "Analizar con IA"; }
+  });
+
+  document.getElementById("ia-quitar").addEventListener("click", () => {
+    if (document.getElementById("captura").classList.contains("leyendo")) return;
+    gen++; b64 = ""; enlaces = [];
+    const vista = document.getElementById("cap-vista");
+    if (vista.src.startsWith("blob:")) URL.revokeObjectURL(vista.src);
+    vista.removeAttribute("src"); vista.hidden = true;
+    res.hidden = true; caja.hidden = true; decir("");
   });
 
   botonEnl.addEventListener("click", () => {
