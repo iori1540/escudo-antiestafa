@@ -154,3 +154,9 @@ ul.codigo li { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monos
 .ficha dt { color: var(--suave); font-size: .9rem; }
 .ficha dd { margin: 0; font-weight: 600; word-break: break-word; }
 @media (max-width: 520px) { .ficha { grid-template-columns: 1fr; gap: 0; } .ficha dd { margin-bottom: 8px; } }
+
+.feed li.clic { cursor: pointer; transition: background .15s; }
+.feed li.clic:hover, .feed li.clic:focus-visible { background: var(--borde); outline: none; }
+.feed li.clic:focus-visible { box-shadow: 0 0 0 2px var(--acento); }
+.feed .ver { color: var(--acento); font-size: .8rem; font-weight: 600; white-space: nowrap; }
+#resultado { scroll-margin-top: 90px; }

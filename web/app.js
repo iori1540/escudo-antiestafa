@@ -82,6 +82,7 @@
     $("res-ficha-caja").hidden = fichas.length === 0;
   }
 
+  window.mostrarResultado = function (d) { return mostrar(d); };
   function mostrar(d) {
     const nivel = d.nivel;
     const ins = $("res-nivel"); ins.textContent = NIVELES[nivel] || nivel; ins.className = "insignia " + nivel;
@@ -214,6 +215,15 @@
   const CORTO = { PELIGROSO: "Peligroso", SOSPECHOSO: "Sospechoso", SIN_SENALES: "Sin se\u00f1ales", SIN_ENLACES: "Sin enlaces" };
   function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || "[]"); } catch (e) { return []; } }
   function escribir(l) { try { localStorage.setItem(CLAVE, JSON.stringify(l)); } catch (e) {} }
+  function verDetalle(e) {
+    const d = e.datos || {
+      nivel: e.nivel, puntaje: e.puntaje, destinos: [], fichas: [], paginas_revisadas: 0,
+      enlaces: e.nivel === "SIN_ENLACES" ? [] : [e.texto],
+      motivos: ["Esta revisi\u00f3n es anterior a la actualizaci\u00f3n y no guard\u00f3 los detalles. Vuelve a revisar el mensaje para verlos."],
+    };
+    if (window.mostrarResultado) window.mostrarResultado(d);
+    document.getElementById("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function apagar(s) { return s.replace(/https?:\/\//gi, (m) => m.replace("tt", "xx")).replace(/\./g, "[.]"); }
   function pintar() {
     const lista = leer(), ul = document.getElementById("historial"); ul.replaceChildren();
@@ -224,14 +234,20 @@
       const et = document.createElement("span"); et.className = "etiqueta " + e.nivel; et.textContent = CORTO[e.nivel] || e.nivel;
       const tx = document.createElement("span"); tx.className = "texto-h"; tx.textContent = e.texto;
       const m = document.createElement("span"); m.className = "meta"; m.textContent = "puntaje " + e.puntaje;
-      li.append(h, et, tx, m); ul.append(li);
+      li.className = "clic"; li.tabIndex = 0; li.setAttribute("role", "button");
+      li.setAttribute("aria-label", "Ver el detalle de esta revisi\u00f3n");
+      const abrir = () => verDetalle(e);
+      li.addEventListener("click", abrir);
+      li.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); abrir(); } });
+      const ver = document.createElement("span"); ver.className = "ver"; ver.textContent = "Ver detalle \u203a";
+      li.append(h, et, tx, m, ver); ul.append(li);
     });
     document.getElementById("hist-vacio").hidden = lista.length > 0;
     document.getElementById("borrar-hist").hidden = lista.length === 0;
   }
   window.guardarHistorial = function (texto, d) {
     const muestra = (d.enlaces && d.enlaces[0]) || apagar(texto.slice(0, 80));
-    const lista = leer(); lista.unshift({ t: Date.now(), nivel: d.nivel, puntaje: d.puntaje, texto: muestra });
+    const lista = leer(); lista.unshift({ t: Date.now(), nivel: d.nivel, puntaje: d.puntaje, texto: muestra, datos: d });
     escribir(lista.slice(0, MAX)); pintar();
   };
   document.getElementById("borrar-hist").addEventListener("click", () => { escribir([]); pintar(); });
