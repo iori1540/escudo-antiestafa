@@ -135,7 +135,7 @@
 
   (function () {
     const btn = $("iat-btn"), est = $("iat-estado"), res = $("iat-res");
-    const TXT = "La IA da una segunda opini\u00f3n del mensaje y sus n\u00fameros. Al pulsar, el texto se env\u00eda a Google Gemini.";
+    const TXT = "\u00abAnalizar con IA\u00bb da una segunda opini\u00f3n del mensaje y sus n\u00fameros. Al pulsarlo, el texto se env\u00eda a Google Gemini.";
     let gen = 0;
     window.addEventListener("nuevo-resultado", () => { gen++; res.hidden = true; est.textContent = TXT; btn.disabled = false; });
     btn.addEventListener("click", async () => {
