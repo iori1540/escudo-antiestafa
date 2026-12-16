@@ -145,7 +145,7 @@ def crear_web(application, ruta_telegram: str = "", secreto: str = "") -> Starle
         reportes.setdefault(numero, set()).add(persona)
         total = len(reportes[numero])
         return JSONResponse({"mensaje": "Gracias. Tu reporte fue recibido (" + str(total) + " en total para ese número). "
-                             "Con " + str(TEL.UMBRAL_REPORTES) + " personas distintas, el panel avisará a quien lo consulte."},
+                             "Desde ahora el panel avisa a quien consulte ese número."},
                             headers={"Cache-Control": "no-store"})
 
     async def api_admin_telefono(request: Request):

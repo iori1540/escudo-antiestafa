@@ -88,7 +88,7 @@ def e164(n) -> str:
     return phonenumbers.format_number(n, phonenumbers.PhoneNumberFormat.E164)
 
 
-UMBRAL_REPORTES = 3   # personas distintas que deben reportar un numero para que cuente como senal
+UMBRAL_REPORTES = 5   # personas distintas para pasar de SOSPECHOSO a PELIGROSO (con 1 ya avisa)
 
 
 def describir(n, reportados: set[str] | None = None,
@@ -120,10 +120,12 @@ def describir(n, reportados: set[str] | None = None,
         ficha["reportes"] = cuantos
         if cuantos >= UMBRAL_REPORTES:
             ficha["alertas"].append(f"{cuantos} personas reportaron este número como estafa o extorsión (reportes sin verificar).")
-            puntos += 3
-            motivos.append("Varias personas reportaron un número del mensaje (reportes sin verificar)")
+            puntos += 6
+            motivos.append("Muchas personas reportaron un número del mensaje (reportes sin verificar)")
         else:
-            ficha["alertas"].append(f"{cuantos} persona(s) reportaron este número. Aún son pocos reportes para sacar conclusiones.")
+            ficha["alertas"].append(f"{cuantos} persona(s) reportaron este número como estafa o extorsión (reportes sin verificar).")
+            puntos += 3
+            motivos.append("Alguien reportó un número del mensaje (reporte sin verificar)")
     if region != PAIS_LOCAL:
         ficha["alertas"].append(
             f"Es un número de {pais} (+{n.country_code}). Las autoridades peruanas piden desconfiar "

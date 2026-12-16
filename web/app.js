@@ -102,6 +102,7 @@
 
   (function () {
     const btn = $("adm-btn"), msg = $("adm-msg");
+    if (!btn) return;
     btn.addEventListener("click", async () => {
       const clave = $("adm-clave").value, numero = $("adm-num").value.trim();
       if (!clave || !numero) { msg.textContent = "Escribe la clave y el n\u00famero."; return; }
