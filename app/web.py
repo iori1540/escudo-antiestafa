@@ -178,6 +178,30 @@ def crear_web(application, ruta_telegram: str = "", secreto: str = "") -> Starle
         return JSONResponse({"mensaje": "Listo: " + numero + " quedó marcado como estafa.", "total": len(reportados)},
                             headers={"Cache-Control": "no-store"})
 
+    async def api_texto_ia(request: Request):
+        try:
+            datos = json.loads((await request.body())[:20000] or b"{}")
+            texto = str(datos.get("texto", "")).strip()
+        except (ValueError, AttributeError):
+            return JSONResponse({"error": "Petición inválida."}, status_code=400)
+        if not texto:
+            return JSONResponse({"error": "Escribe un mensaje para analizar."}, status_code=400)
+        if len(texto) > 2000:
+            return JSONResponse({"error": "El mensaje es demasiado largo (máximo 2000 caracteres)."}, status_code=413)
+        if not vision.clave():
+            return JSONResponse({"error": "El análisis con IA aún no está activado en este servidor."}, status_code=503)
+        if not limite_ia_ip.permitir(_ip(request)):
+            return JSONResponse({"error": "Ya usaste el análisis con IA varias veces. Intenta en una hora."}, status_code=429)
+        if not limite_ia_dia.permitir("global"):
+            return JSONResponse({"error": "La IA alcanzó su tope de hoy. Inténtalo mañana."}, status_code=429)
+        try:
+            from .telefonos import extraer_telefonos, e164
+            numeros = [e164(n) for n in extraer_telefonos(texto)]
+            res = await vision.analizar_texto(bd["http"], texto, numeros)
+        except vision.ErrorIA as e:
+            return JSONResponse({"error": e.mensaje}, status_code=e.estado)
+        return JSONResponse(res, headers={"Cache-Control": "no-store"})
+
     async def api_stats(request: Request):
         datos = est.instantanea()
         datos["conectados"] = est.conectados
@@ -220,6 +244,7 @@ def crear_web(application, ruta_telegram: str = "", secreto: str = "") -> Starle
         Route("/icono.svg", archivo("icono.svg", "image/svg+xml")),
         Route("/api/analizar", api_analizar, methods=["POST"]),
         Route("/api/imagen", api_imagen, methods=["POST"]),
+        Route("/api/texto-ia", api_texto_ia, methods=["POST"]),
         Route("/api/admin/telefono", api_admin_telefono, methods=["POST"]),
         Route("/api/reportar-telefono", api_reportar_telefono, methods=["POST"]),
         Route("/api/stats", api_stats),

@@ -111,6 +111,16 @@
           <h3>&#127378; Si es una extorsi&oacute;n</h3>
           <ul id="res-guia"></ul>
         </div>
+        <div id="iat" class="ia">
+          <div class="ia-fila">
+            <button id="iat-btn" class="secundario" type="button">Analizar con IA</button>
+            <span id="iat-estado" class="chico">La IA da una segunda opini&oacute;n del mensaje y sus n&uacute;meros. Al pulsar, el texto se env&iacute;a a Google Gemini.</span>
+          </div>
+          <div id="iat-res" class="ia-res" hidden aria-live="polite">
+            <div class="ia-cab"><span id="iat-ver" class="insignia"></span><strong id="iat-resumen"></strong></div>
+            <ul id="iat-motivos"></ul>
+          </div>
+        </div>
         <p id="res-consejo" class="consejo" hidden></p>
       </div>
       <p id="error" class="error" role="alert" hidden></p>

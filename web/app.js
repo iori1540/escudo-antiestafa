@@ -132,6 +132,31 @@
     });
   })();
 
+  (function () {
+    const btn = $("iat-btn"), est = $("iat-estado"), res = $("iat-res");
+    const TXT = "La IA da una segunda opini\u00f3n del mensaje y sus n\u00fameros. Al pulsar, el texto se env\u00eda a Google Gemini.";
+    let gen = 0;
+    window.addEventListener("nuevo-resultado", () => { gen++; res.hidden = true; est.textContent = TXT; btn.disabled = false; });
+    btn.addEventListener("click", async () => {
+      const texto = caja.value.trim(); if (!texto) return;
+      const mia = ++gen; btn.disabled = true; est.textContent = "La IA est\u00e1 leyendo el mensaje\u2026"; res.hidden = true;
+      try {
+        const r = await fetch("/api/texto-ia", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texto }) });
+        const d = await r.json().catch(() => ({}));
+        if (mia !== gen) return;
+        if (!r.ok) throw new Error(d.error || "No pude consultar a la IA.");
+        const v = $("iat-ver"); v.textContent = ({ SEGURO: "IA: parece leg\u00edtimo", SOSPECHOSO: "IA: sospechoso", PELIGROSO: "IA: peligroso", NO_CLARO: "IA: no est\u00e1 claro" })[d.veredicto] || "IA";
+        v.className = "insignia " + d.veredicto;
+        $("iat-resumen").textContent = d.resumen || "";
+        const ul = $("iat-motivos"); ul.replaceChildren();
+        (d.motivos || []).forEach((m) => { const li = document.createElement("li"); li.textContent = m; ul.appendChild(li); });
+        res.hidden = false; est.textContent = "Es una opini\u00f3n de una IA, no una garant\u00eda. Si dudas, no hagas clic ni pagues.";
+      } catch (e) {
+        if (mia === gen) est.textContent = e.message || "Sin conexi\u00f3n con el servidor.";
+      } finally { if (mia === gen) btn.disabled = false; }
+    });
+  })();
+
   window.mostrarResultado = function (d) { return mostrar(d); };
   function mostrar(d) {
     const nivel = d.nivel;
@@ -147,6 +172,7 @@
     llenarLista("res-destino", "res-destino-caja", d.destinos);
     llenarFicha(d.fichas || []);
     llenarTelefonos(d);
+    window.dispatchEvent(new Event("nuevo-resultado"));
     const c = $("res-consejo"); c.textContent = CONSEJOS[nivel] || ""; c.hidden = !CONSEJOS[nivel];
     $("resultado").hidden = false;
     $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });
