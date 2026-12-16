@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import html
 
+from . import telefonos as TEL
+
 from .analyzer import (
     NIVEL_PELIGROSO,
     NIVEL_SIN_ENLACES,
@@ -43,7 +45,7 @@ _ENCABEZADOS = {
     NIVEL_PELIGROSO: "🚨 <b>PELIGROSO — no abras ese enlace</b>",
     NIVEL_SOSPECHOSO: "⚠️ <b>SOSPECHOSO — no lo abras ni des datos</b>",
     NIVEL_SIN_SENALES: "🔎 <b>No encontré señales claras de riesgo</b>\nEso no garantiza que sea seguro.",
-    NIVEL_SIN_ENLACES: "ℹ️ <b>No encontré enlaces en el mensaje.</b>",
+    NIVEL_SIN_ENLACES: "ℹ️ <b>No encontré enlaces ni números de teléfono en el mensaje.</b>",
 }
 
 _CONSEJOS = (
@@ -83,6 +85,23 @@ def formatear(resultado: Resultado, usar_html: bool = True) -> str:
             lineas.append("\u2022 Archivo: " + html.escape(ficha["archivo"]))
         lineas.append("\u2022 Tipo de amenaza probable: " + html.escape(ficha["amenaza"]))
         lineas.append("<i>" + html.escape(ficha["nota"]) + "</i>")
+
+    if resultado.telefonos:
+        lineas.append("\n<b>Números de teléfono:</b>")
+        for t in resultado.telefonos[:5]:
+            partes = [t["pais"], t["tipo"]]
+            if t.get("operador"):
+                partes.append("operador original: " + t["operador"])
+            if t.get("zona"):
+                partes.append(t["zona"])
+            lineas.append(f"• <code>{html.escape(t['numero'])}</code> — " + html.escape(", ".join(partes)))
+            for alerta in t.get("alertas", []):
+                lineas.append("  ⚠️ " + html.escape(alerta))
+        lineas.append("<i>" + html.escape(TEL.NOTA_LIMITES) + "</i>")
+
+    if resultado.extorsion or any(t.get("reportado") for t in resultado.telefonos):
+        lineas.append("\n🆘 <b>Si es una extorsión:</b>")
+        lineas += ["• " + html.escape(p) for p in TEL.GUIA_EXTORSION]
 
     if resultado.nivel in (NIVEL_PELIGROSO, NIVEL_SOSPECHOSO):
         lineas.append(_CONSEJOS)

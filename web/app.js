@@ -5,7 +5,7 @@
     PELIGROSO: "🚨 Peligroso: no abras ese enlace",
     SOSPECHOSO: "⚠️ Sospechoso: no lo abras ni des datos",
     SIN_SENALES: "🔎 Sin señales claras de riesgo",
-    SIN_ENLACES: "ℹ️ No encontré enlaces",
+    SIN_ENLACES: "ℹ️ No encontré enlaces ni teléfonos",
   };
   const CORTO = { PELIGROSO: "Peligroso", SOSPECHOSO: "Sospechoso", SIN_SENALES: "Sin señales", SIN_ENLACES: "Sin enlaces" };
   const ORIGEN = { telegram: "Telegram", web: "Panel web" };
@@ -82,6 +82,56 @@
     $("res-ficha-caja").hidden = fichas.length === 0;
   }
 
+  function llenarTelefonos(d) {
+    const ul = $("res-tel"); ul.replaceChildren();
+    (d.telefonos || []).forEach((t) => {
+      const li = document.createElement("li");
+      const num = document.createElement("strong"); num.textContent = t.numero;
+      const det = document.createElement("span");
+      det.textContent = " \u2014 " + [t.pais, t.tipo, t.operador ? "operador original: " + t.operador : "", t.zona].filter(Boolean).join(", ");
+      li.append(num, det);
+      (t.alertas || []).forEach((a) => {
+        const p = document.createElement("div"); p.className = "alerta-tel"; p.textContent = "\u26A0\uFE0F " + a; li.appendChild(p);
+      });
+      ul.appendChild(li);
+    });
+    $("res-tel-nota").textContent = d.nota_telefonos || "";
+    $("res-tel-caja").hidden = !(d.telefonos && d.telefonos.length);
+    llenarLista("res-guia", "res-guia-caja", d.guia_extorsion || []);
+  }
+
+  (function () {
+    const btn = $("adm-btn"), msg = $("adm-msg");
+    btn.addEventListener("click", async () => {
+      const clave = $("adm-clave").value, numero = $("adm-num").value.trim();
+      if (!clave || !numero) { msg.textContent = "Escribe la clave y el n\u00famero."; return; }
+      btn.disabled = true; msg.textContent = "Guardando\u2026";
+      try {
+        const r = await fetch("/api/admin/telefono", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clave, numero }) });
+        const d = await r.json().catch(() => ({}));
+        msg.textContent = r.ok ? d.mensaje : (d.error || "No se pudo guardar.");
+        if (r.ok) $("adm-num").value = "";
+      } catch (e) { msg.textContent = "Sin conexi\u00f3n con el servidor."; }
+      finally { btn.disabled = false; }
+    });
+  })();
+
+  (function () {
+    const btn = $("rep-btn"), msg = $("rep-msg");
+    btn.addEventListener("click", async () => {
+      const numero = $("rep-num").value.trim();
+      if (!numero) { msg.textContent = "Escribe el n\u00famero."; return; }
+      btn.disabled = true; msg.textContent = "Enviando\u2026";
+      try {
+        const r = await fetch("/api/reportar-telefono", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ numero }) });
+        const d = await r.json().catch(() => ({}));
+        msg.textContent = r.ok ? d.mensaje : (d.error || "No se pudo enviar.");
+        if (r.ok) $("rep-num").value = "";
+      } catch (e) { msg.textContent = "Sin conexi\u00f3n con el servidor."; }
+      finally { btn.disabled = false; }
+    });
+  })();
+
   window.mostrarResultado = function (d) { return mostrar(d); };
   function mostrar(d) {
     const nivel = d.nivel;
@@ -96,6 +146,7 @@
     llenarLista("res-enlaces", "res-enlaces-caja", d.enlaces);
     llenarLista("res-destino", "res-destino-caja", d.destinos);
     llenarFicha(d.fichas || []);
+    llenarTelefonos(d);
     const c = $("res-consejo"); c.textContent = CONSEJOS[nivel] || ""; c.hidden = !CONSEJOS[nivel];
     $("resultado").hidden = false;
     $("resultado").scrollIntoView({ behavior: "smooth", block: "nearest" });

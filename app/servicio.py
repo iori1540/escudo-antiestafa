@@ -13,6 +13,7 @@ import httpx
 
 from .analyzer import _dominio_base, analizar_mensaje, cargar_lista, ocultar_enlace
 from .comunidad import Limitador
+from . import telefonos as TEL
 from .config import Config
 from .estadisticas import Estadisticas
 from .inspector import es_sitio_oficial, revisar_pagina
@@ -35,6 +36,8 @@ def preparar(bot_data: dict, cfg: Config) -> None:
     """Crea lo que comparten el bot y el panel (listas, límites, estadísticas, cliente HTTP)."""
     bot_data["cfg"] = cfg
     bot_data["lista_negra"] = cargar_lista(cfg.ruta_lista_negra)
+    bot_data["ruta_telefonos"] = cfg.ruta_lista_negra.with_name("telefonos_reportados.txt")
+    bot_data["telefonos_reportados"] = TEL.cargar_reportados(bot_data["ruta_telefonos"])
     bot_data["limitador"] = Limitador()                                   # reportes
     bot_data["limitador_paginas"] = Limitador(maximo=MAX_REVISIONES_HORA)  # visitas a páginas
     bot_data["limitador_web"] = Limitador(maximo=MAX_ANALISIS_WEB_HORA)    # panel web
@@ -94,7 +97,8 @@ async def inspeccionar_paginas(resultado, usuario, bd: dict) -> None:
 
 async def analizar_completo(texto: str, bd: dict, usuario, origen: str):
     """Flujo completo. 'usuario' es solo la clave para los límites; no se guarda."""
-    resultado = analizar_mensaje(texto, bd["lista_negra"])
+    conteos = {k: len(v) for k, v in bd.get("reportes_telefonos", {}).items()}
+    resultado = analizar_mensaje(texto, bd["lista_negra"], bd.get("telefonos_reportados"), conteos)
     if resultado.urls:
         await inspeccionar_paginas(resultado, usuario, bd)
     await enriquecer(resultado, bd["cfg"], bd["http"])
@@ -112,4 +116,8 @@ def a_json(resultado) -> dict:
         "destinos": [ocultar_enlace(d) for d in resultado.destinos[:3]],
         "paginas_revisadas": resultado.paginas_revisadas,
         "fichas": resultado.fichas[:2],
+        "telefonos": resultado.telefonos[:5],
+        "extorsion": resultado.extorsion,
+        "guia_extorsion": list(TEL.GUIA_EXTORSION) if (resultado.extorsion or any(t["reportado"] for t in resultado.telefonos)) else [],
+        "nota_telefonos": TEL.NOTA_LIMITES if resultado.telefonos else "",
     }

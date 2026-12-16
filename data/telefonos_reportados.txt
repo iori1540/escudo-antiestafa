@@ -1,0 +1,3 @@
+# Números de teléfono reportados como estafa o extorsión (uno por línea, con código de país).
+# Las líneas que empiezan con # se ignoran. Ejemplo: +51987654321
+# Agrega solo números que hayas verificado: un número puede ser falsificado o reasignado a otra persona.

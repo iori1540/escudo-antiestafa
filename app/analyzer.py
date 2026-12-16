@@ -5,12 +5,16 @@ IMPORTANTE: este módulo NUNCA abre ni descarga los enlaces. Solo examina el tex
 from __future__ import annotations
 
 import ipaddress
+import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
 from . import rules_data as R
+from . import telefonos as TEL
+
+log = logging.getLogger(__name__)
 
 NIVEL_PELIGROSO = "PELIGROSO"
 NIVEL_SOSPECHOSO = "SOSPECHOSO"
@@ -55,6 +59,8 @@ class Resultado:
     paginas_revisadas: int = 0                       # páginas a las que entró el bot
     fichas: list[dict] = field(default_factory=list)  # ficha de cada pagina revisada
     destinos: list[str] = field(default_factory=list)  # destinos finales tras redirecciones
+    telefonos: list[dict] = field(default_factory=list)  # fichas de los numeros de telefono
+    extorsion: bool = False                           # el texto habla de extorsion o amenaza
 
     @property
     def puntaje(self) -> int:
@@ -68,7 +74,7 @@ class Resultado:
             return NIVEL_PELIGROSO
         if p >= UMBRAL_SOSPECHOSO:
             return NIVEL_SOSPECHOSO
-        return NIVEL_SIN_SENALES if self.urls else NIVEL_SIN_ENLACES
+        return NIVEL_SIN_SENALES if (self.urls or self.telefonos or self.extorsion) else NIVEL_SIN_ENLACES
 
     def agregar_extra(self, puntos: int, motivo: str) -> None:
         """Para sumar resultados de servicios externos (Safe Browsing, VirusTotal)."""
@@ -233,12 +239,28 @@ def _analizar_texto(texto: str) -> tuple[int, list[str]]:
     return puntos, motivos
 
 
-def analizar_mensaje(texto: str, lista_negra: set[str] | None = None) -> Resultado:
+def analizar_mensaje(texto: str, lista_negra: set[str] | None = None,
+                     telefonos_reportados: set[str] | None = None,
+                     conteos_telefonos: dict[str, int] | None = None) -> Resultado:
     """Analiza el texto de un mensaje. No abre ningún enlace."""
     texto = texto or ""
     resultado = Resultado()
     resultado.urls = [analizar_url(u, lista_negra) for u in extraer_urls(texto)]
     resultado.puntaje_texto, resultado.hallazgos_texto = _analizar_texto(texto)
+    try:
+        for numero in TEL.extraer_telefonos(texto):
+            ficha, puntos, motivos = TEL.describir(numero, telefonos_reportados, conteos_telefonos)
+            resultado.telefonos.append(ficha)
+            resultado.puntaje_extra = min(resultado.puntaje_extra + puntos, 10)
+            for motivo in motivos:
+                if motivo not in resultado.hallazgos_extra:
+                    resultado.hallazgos_extra.append(motivo)
+        hay, puntos, motivo = TEL.detectar_extorsion(texto)
+        resultado.extorsion = hay
+        if puntos:
+            resultado.agregar_extra(puntos, motivo)
+    except Exception:  # el analisis de telefonos es un extra: nunca debe tumbar la respuesta
+        log.exception("No pude analizar los telefonos")
     return resultado
 
 

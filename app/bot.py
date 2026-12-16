@@ -23,6 +23,7 @@ from .comunidad import (
 )
 from .config import Config
 from .formato import TEXTO_AYUDA, TEXTO_INICIO, formatear
+from . import telefonos as TEL
 from .servicio import analizar_completo, preparar
 
 log = logging.getLogger(__name__)
@@ -143,9 +144,24 @@ async def _agregar(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     cfg: Config = context.application.bot_data["cfg"]
     if cfg.admin_chat_id is None or update.effective_user.id != cfg.admin_chat_id:
         return  # los demás no ven este comando
-    dominio = limpiar_dominio(" ".join(context.args)) if context.args else None
+    argumento = " ".join(context.args) if context.args else ""
+    numero = TEL.normalizar(argumento) if argumento else None
+    if numero:
+        reportados: set[str] = context.application.bot_data.setdefault("telefonos_reportados", set())
+        if numero in reportados:
+            await msg.reply_text(f"{numero} ya estaba en la lista.")
+            return
+        reportados.add(numero)
+        TEL.agregar_reportado(context.application.bot_data["ruta_telefonos"], numero)
+        await msg.reply_text(
+            f"✅ Número marcado como estafa: {numero}\n\n"
+            "Ya funciona, pero en la nube se borra al reiniciar. Para que quede permanente, "
+            f"agrega la línea «{numero}» a data/telefonos_reportados.txt en GitHub."
+        )
+        return
+    dominio = limpiar_dominio(argumento) if argumento else None
     if not dominio:
-        await msg.reply_text("Uso: /agregar dominio.com")
+        await msg.reply_text("Uso: /agregar dominio.com  o  /agregar +51987654321")
         return
     if es_dominio_oficial(dominio):
         await msg.reply_text(f"No lo agrego: {dominio} parece un sitio oficial.")
